@@ -70,11 +70,18 @@ public sealed partial class MainLayout
     {
         if (firstRender || (appliedDocumentTheme != ThemeMode))
         {
-            await JSRuntime.InvokeVoidAsync(
-                "document.documentElement.setAttribute",
-                "data-rf-theme",
-                GetThemeName(ThemeMode));
-            appliedDocumentTheme = ThemeMode;
+            try
+            {
+                await JSRuntime.InvokeVoidAsync(
+                    "document.documentElement.setAttribute",
+                    "data-rf-theme",
+                    GetThemeName(ThemeMode));
+                appliedDocumentTheme = ThemeMode;
+            }
+            catch (JSDisconnectedException)
+            {
+                // The document is no longer available during teardown.
+            }
         }
     }
 

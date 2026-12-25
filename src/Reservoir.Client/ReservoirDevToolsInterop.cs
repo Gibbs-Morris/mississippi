@@ -40,23 +40,28 @@ internal sealed class ReservoirDevToolsInterop : IAsyncDisposable
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(dotNetRef);
-        IJSObjectReference jsModule = await GetModuleAsync();
-        return await jsModule.InvokeAsync<bool>("connect", options, dotNetRef);
+        try
+        {
+            if (module is null)
+            {
+                string assemblyName = typeof(ReservoirDevToolsInterop).Assembly.GetName().Name ?? "Reservoir.Client";
+                string modulePath = $"./_content/{assemblyName}/mississippi.reservoir.devtools.js";
+                module = await JsRuntime.InvokeAsync<IJSObjectReference>("import", modulePath);
+            }
+
+            return await module.InvokeAsync<bool>("connect", options, dotNetRef);
+        }
+        catch (JSDisconnectedException)
+        {
+            return false;
+        }
     }
 
     /// <summary>
     ///     Disconnects from the Redux DevTools extension.
     /// </summary>
     /// <returns>A task representing the asynchronous operation.</returns>
-    public async ValueTask DisconnectAsync()
-    {
-        if (module is null)
-        {
-            return;
-        }
-
-        await module.InvokeVoidAsync("disconnect");
-    }
+    public ValueTask DisconnectAsync() => InvokeModuleAsync("disconnect");
 
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
@@ -73,13 +78,10 @@ internal sealed class ReservoirDevToolsInterop : IAsyncDisposable
     /// </summary>
     /// <param name="state">The initial state.</param>
     /// <returns>A task representing the asynchronous operation.</returns>
-    public async ValueTask InitAsync(
+    public ValueTask InitAsync(
         object state
-    )
-    {
-        IJSObjectReference jsModule = await GetModuleAsync();
-        await jsModule.InvokeVoidAsync("init", state);
-    }
+    ) =>
+        InvokeModuleAsync("init", state);
 
     /// <summary>
     ///     Sends an action and state update to DevTools.
@@ -87,25 +89,29 @@ internal sealed class ReservoirDevToolsInterop : IAsyncDisposable
     /// <param name="action">The action payload.</param>
     /// <param name="state">The updated state.</param>
     /// <returns>A task representing the asynchronous operation.</returns>
-    public async ValueTask SendAsync(
+    public ValueTask SendAsync(
         object action,
         object state
+    ) =>
+        InvokeModuleAsync("send", action, state);
+
+    private async ValueTask InvokeModuleAsync(
+        string identifier,
+        params object[] arguments
     )
     {
-        IJSObjectReference jsModule = await GetModuleAsync();
-        await jsModule.InvokeVoidAsync("send", action, state);
-    }
-
-    private async ValueTask<IJSObjectReference> GetModuleAsync()
-    {
-        if (module is not null)
+        if (module is null)
         {
-            return module;
+            return;
         }
 
-        string assemblyName = typeof(ReservoirDevToolsInterop).Assembly.GetName().Name ?? "Reservoir.Client";
-        string modulePath = $"./_content/{assemblyName}/mississippi.reservoir.devtools.js";
-        module = await JsRuntime.InvokeAsync<IJSObjectReference>("import", modulePath);
-        return module;
+        try
+        {
+            await module.InvokeVoidAsync(identifier, arguments);
+        }
+        catch (JSDisconnectedException)
+        {
+            // Drop this update but keep the module for a temporary circuit reconnect.
+        }
     }
 }

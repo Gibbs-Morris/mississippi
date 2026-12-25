@@ -24,18 +24,14 @@ public sealed class ReduxDevToolsServiceConnectionTests : IAsyncDisposable
 {
     private readonly ReservoirDevToolsInterop interop;
 
-    private readonly Mock<IJSObjectReference> jsModuleMock;
-
-    private readonly Mock<IJSRuntime> jsRuntimeMock;
+    private readonly DevToolsJsRuntime jsRuntime = new();
 
     /// <summary>
     ///     Initializes a new instance of the <see cref="ReduxDevToolsServiceConnectionTests" /> class.
     /// </summary>
     public ReduxDevToolsServiceConnectionTests()
     {
-        jsRuntimeMock = new();
-        jsModuleMock = new();
-        interop = new(jsRuntimeMock.Object);
+        interop = new(jsRuntime);
     }
 
     /// <inheritdoc />
@@ -66,15 +62,6 @@ public sealed class ReduxDevToolsServiceConnectionTests : IAsyncDisposable
             tracker,
             NullLogger<ReduxDevToolsService>.Instance,
             hostEnvironment);
-    }
-
-    private void SetupJsModuleForConnection(
-        bool connectReturns = true
-    )
-    {
-        jsRuntimeMock.Setup(r => r.InvokeAsync<IJSObjectReference>("import", It.IsAny<object[]>()))
-            .ReturnsAsync(jsModuleMock.Object);
-        jsModuleMock.Setup(m => m.InvokeAsync<bool>("connect", It.IsAny<object[]>())).ReturnsAsync(connectReturns);
     }
 
     private sealed record TestAction : IAction;
@@ -285,7 +272,7 @@ public sealed class ReduxDevToolsServiceConnectionTests : IAsyncDisposable
         service.Initialize();
 
         // Assert - no JS calls should be made
-        jsRuntimeMock.Verify(r => r.InvokeAsync<IJSObjectReference>("import", It.IsAny<object[]>()), Times.Never);
+        Assert.Equal(0, jsRuntime.ImportCount);
     }
 
     /// <summary>
@@ -303,7 +290,6 @@ public sealed class ReduxDevToolsServiceConnectionTests : IAsyncDisposable
         };
         DevToolsInitializationTracker tracker = new();
         await using ReduxDevToolsService service = CreateService(store, options, tracker: tracker);
-        SetupJsModuleForConnection();
 
         // Act
         service.Initialize();
@@ -326,19 +312,8 @@ public sealed class ReduxDevToolsServiceConnectionTests : IAsyncDisposable
             Enablement = ReservoirDevToolsEnablement.Always,
         };
         await using ReduxDevToolsService service = CreateService(store, options);
-        SetupJsModuleForConnection();
         TaskCompletionSource<bool> sendCalledTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        int sendCount = 0;
-        jsModuleMock.Setup(m => m.InvokeAsync<object>("send", It.IsAny<object[]>()))
-            .Callback(() =>
-            {
-                sendCount++;
-                if (!sendCalledTcs.Task.IsCompleted)
-                {
-                    sendCalledTcs.SetResult(true);
-                }
-            })
-            .ReturnsAsync(new object());
+        jsRuntime.OnSend = _ => sendCalledTcs.TrySetResult(true);
 
         // Act
         service.Initialize();
@@ -352,7 +327,7 @@ public sealed class ReduxDevToolsServiceConnectionTests : IAsyncDisposable
         Assert.True(
             ReferenceEquals(completedTask, sendCalledTcs.Task),
             "Timed out waiting for DevTools 'send' invocation.");
-        Assert.True(sendCount > 0);
+        Assert.True(jsRuntime.SendCount > 0);
     }
 
     /// <summary>
@@ -434,7 +409,6 @@ public sealed class ReduxDevToolsServiceConnectionTests : IAsyncDisposable
         Mock<IHostEnvironment> hostEnvMock = new();
         hostEnvMock.Setup(h => h.EnvironmentName).Returns("Development");
         await using ReduxDevToolsService service = CreateService(store, options, hostEnvMock.Object);
-        SetupJsModuleForConnection();
 
         // Act
         service.Initialize();
@@ -446,7 +420,7 @@ public sealed class ReduxDevToolsServiceConnectionTests : IAsyncDisposable
         await Task.Delay(50, TestContext.Current.CancellationToken);
 
         // Assert - JS module should have been imported
-        jsRuntimeMock.Verify(r => r.InvokeAsync<IJSObjectReference>("import", It.IsAny<object[]>()), Times.Once);
+        Assert.Equal(1, jsRuntime.ImportCount);
     }
 
     /// <summary>
@@ -463,7 +437,7 @@ public sealed class ReduxDevToolsServiceConnectionTests : IAsyncDisposable
             Enablement = ReservoirDevToolsEnablement.Always,
         };
         await using ReduxDevToolsService service = CreateService(store, options);
-        SetupJsModuleForConnection(false);
+        jsRuntime.ConnectResult = false;
         service.Initialize();
 
         // Act - dispatch should not throw even if connection fails
@@ -473,8 +447,8 @@ public sealed class ReduxDevToolsServiceConnectionTests : IAsyncDisposable
         await Task.Delay(50, TestContext.Current.CancellationToken);
 
         // Assert - connection attempted but send not invoked
-        jsModuleMock.Verify(m => m.InvokeAsync<bool>("connect", It.IsAny<object[]>()), Times.Once);
-        jsModuleMock.Verify(m => m.InvokeAsync<object>("send", It.IsAny<object[]>()), Times.Never);
+        Assert.Equal(1, jsRuntime.ConnectCount);
+        Assert.Equal(0, jsRuntime.SendCount);
     }
 
     /// <summary>
@@ -491,7 +465,6 @@ public sealed class ReduxDevToolsServiceConnectionTests : IAsyncDisposable
             Enablement = ReservoirDevToolsEnablement.Always,
         };
         await using ReduxDevToolsService service = CreateService(store, options);
-        SetupJsModuleForConnection();
         service.Initialize();
 
         // Act
@@ -501,7 +474,7 @@ public sealed class ReduxDevToolsServiceConnectionTests : IAsyncDisposable
         await Task.Delay(50, TestContext.Current.CancellationToken);
 
         // Assert - init should have been called
-        jsModuleMock.Verify(m => m.InvokeAsync<object>("init", It.IsAny<object[]>()), Times.Once);
+        Assert.Equal(1, jsRuntime.InitCount);
     }
 
     /// <summary>
@@ -525,7 +498,7 @@ public sealed class ReduxDevToolsServiceConnectionTests : IAsyncDisposable
         service.Initialize();
 
         // Assert - no JS calls should be made in production
-        jsRuntimeMock.Verify(r => r.InvokeAsync<IJSObjectReference>("import", It.IsAny<object[]>()), Times.Never);
+        Assert.Equal(0, jsRuntime.ImportCount);
     }
 
     /// <summary>
@@ -542,7 +515,6 @@ public sealed class ReduxDevToolsServiceConnectionTests : IAsyncDisposable
             Enablement = ReservoirDevToolsEnablement.Always,
         };
         await using ReduxDevToolsService service = CreateService(store, options);
-        SetupJsModuleForConnection();
         service.Initialize();
 
         // Dispatch first to establish connection
@@ -554,7 +526,30 @@ public sealed class ReduxDevToolsServiceConnectionTests : IAsyncDisposable
         await Task.Delay(50, TestContext.Current.CancellationToken);
 
         // Assert - send should have been called for both actions
-        jsModuleMock.Verify(m => m.InvokeAsync<object>("send", It.IsAny<object[]>()), Times.AtLeast(1));
+        Assert.True(jsRuntime.SendCount >= 1);
+    }
+
+    /// <summary>
+    ///     A temporary disconnect should not prevent the next action reaching the browser.
+    /// </summary>
+    /// <returns>A <see cref="Task" /> representing the asynchronous unit test.</returns>
+    [Fact]
+    public async Task SendAsyncResumesAfterBrowserReconnects()
+    {
+        // Arrange
+        using Store store = CreateStore();
+        await using ReduxDevToolsService service = CreateService(store);
+        using DotNetObjectReference<ReduxDevToolsService> reference = DotNetObjectReference.Create(service);
+        Assert.True(await interop.ConnectAsync(new object(), reference));
+        jsRuntime.OnSend = _ => throw new JSDisconnectedException("Browser disconnected.");
+
+        // Act
+        await interop.SendAsync(new TestAction(), new TestFeatureState());
+        jsRuntime.OnSend = null;
+        await interop.SendAsync(new TestAction(), new TestFeatureState());
+
+        // Assert
+        Assert.Equal(2, jsRuntime.SendCount);
     }
 
     /// <summary>
@@ -571,15 +566,11 @@ public sealed class ReduxDevToolsServiceConnectionTests : IAsyncDisposable
             Enablement = ReservoirDevToolsEnablement.Always,
         };
         await using ReduxDevToolsService service = CreateService(store, options);
-        SetupJsModuleForConnection();
-        int sendCount = 0;
-        jsModuleMock.Setup(m => m.InvokeAsync<object>("send", It.IsAny<object[]>()))
-            .Callback(() => sendCount++)
-            .ReturnsAsync(new object());
+
         service.Initialize();
         store.Dispatch(new TestAction());
         await Task.Delay(50, TestContext.Current.CancellationToken);
-        int sendCountBeforeStop = sendCount;
+        int sendCountBeforeStop = jsRuntime.SendCount;
 
         // Act
         service.Stop();
@@ -587,6 +578,6 @@ public sealed class ReduxDevToolsServiceConnectionTests : IAsyncDisposable
         // Assert - dispatching should not send after stop
         store.Dispatch(new TestAction());
         await Task.Delay(50, TestContext.Current.CancellationToken);
-        Assert.Equal(sendCountBeforeStop, sendCount);
+        Assert.Equal(sendCountBeforeStop, jsRuntime.SendCount);
     }
 }

@@ -4,14 +4,11 @@ using System.Threading.Tasks;
 
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
-using Microsoft.JSInterop;
 
 using Mississippi.Reservoir.Abstractions;
 using Mississippi.Reservoir.Abstractions.Actions;
 using Mississippi.Reservoir.Abstractions.State;
 using Mississippi.Reservoir.Core;
-
-using Moq;
 
 
 namespace Mississippi.Reservoir.Client.L0Tests;
@@ -23,18 +20,14 @@ public sealed class ReduxDevToolsServiceSanitizerTests : IAsyncDisposable
 {
     private readonly ReservoirDevToolsInterop interop;
 
-    private readonly Mock<IJSObjectReference> jsModuleMock;
-
-    private readonly Mock<IJSRuntime> jsRuntimeMock;
+    private readonly DevToolsJsRuntime jsRuntime = new();
 
     /// <summary>
     ///     Initializes a new instance of the <see cref="ReduxDevToolsServiceSanitizerTests" /> class.
     /// </summary>
     public ReduxDevToolsServiceSanitizerTests()
     {
-        jsRuntimeMock = new();
-        jsModuleMock = new();
-        interop = new(jsRuntimeMock.Object);
+        interop = new(jsRuntime);
     }
 
     /// <inheritdoc />
@@ -56,13 +49,6 @@ public sealed class ReduxDevToolsServiceSanitizerTests : IAsyncDisposable
         ReservoirDevToolsOptions options
     ) =>
         new(store, interop, Options.Create(options), new(), NullLogger<ReduxDevToolsService>.Instance);
-
-    private void SetupJsModuleForConnection()
-    {
-        jsRuntimeMock.Setup(r => r.InvokeAsync<IJSObjectReference>("import", It.IsAny<object[]>()))
-            .ReturnsAsync(jsModuleMock.Object);
-        jsModuleMock.Setup(m => m.InvokeAsync<bool>("connect", It.IsAny<object[]>())).ReturnsAsync(true);
-    }
 
     private sealed record SensitiveAction(string Password) : IAction;
 
@@ -156,9 +142,7 @@ public sealed class ReduxDevToolsServiceSanitizerTests : IAsyncDisposable
             },
         };
         await using ReduxDevToolsService service = CreateService(store, options);
-        SetupJsModuleForConnection();
-        jsModuleMock.Setup(m => m.InvokeAsync<object>("send", It.IsAny<object[]>()))
-            .Callback<string, object[]>((method, args) => capturedActionPayload = args[0]);
+        jsRuntime.OnSend = args => capturedActionPayload = args[0];
         service.Initialize();
 
         // Dispatch to establish connection
@@ -170,7 +154,6 @@ public sealed class ReduxDevToolsServiceSanitizerTests : IAsyncDisposable
         await Task.Delay(50, TestContext.Current.CancellationToken);
 
         // Assert - sanitizer should have been called (payload should be sanitized)
-        // Note: The actual verification depends on the mock setup capturing the payload
         Assert.NotNull(capturedActionPayload);
     }
 
@@ -190,9 +173,7 @@ public sealed class ReduxDevToolsServiceSanitizerTests : IAsyncDisposable
             ActionSanitizer = action => null, // Return null to use default
         };
         await using ReduxDevToolsService service = CreateService(store, options);
-        SetupJsModuleForConnection();
-        jsModuleMock.Setup(m => m.InvokeAsync<object>("send", It.IsAny<object[]>()))
-            .Callback<string, object[]>((method, args) => capturedActionPayload = args[0]);
+        jsRuntime.OnSend = args => capturedActionPayload = args[0];
         service.Initialize();
 
         // Act
@@ -218,9 +199,7 @@ public sealed class ReduxDevToolsServiceSanitizerTests : IAsyncDisposable
             Enablement = ReservoirDevToolsEnablement.Always,
         };
         await using ReduxDevToolsService service = CreateService(store, options);
-        SetupJsModuleForConnection();
-        jsModuleMock.Setup(m => m.InvokeAsync<object>("send", It.IsAny<object[]>()))
-            .Callback<string, object[]>((method, args) => sendCalled = true);
+        jsRuntime.OnSend = _ => sendCalled = true;
         service.Initialize();
 
         // Act
@@ -261,7 +240,6 @@ public sealed class ReduxDevToolsServiceSanitizerTests : IAsyncDisposable
             },
         };
         await using ReduxDevToolsService service = CreateService(store, options);
-        SetupJsModuleForConnection();
         service.Initialize();
 
         // Act
@@ -321,9 +299,7 @@ public sealed class ReduxDevToolsServiceSanitizerTests : IAsyncDisposable
             },
         };
         await using ReduxDevToolsService service = CreateService(store, options);
-        SetupJsModuleForConnection();
-        jsModuleMock.Setup(m => m.InvokeAsync<object>("send", It.IsAny<object[]>()))
-            .Callback<string, object[]>((method, args) => capturedStatePayload = args[1]);
+        jsRuntime.OnSend = args => capturedStatePayload = args[1];
         service.Initialize();
 
         // Act
