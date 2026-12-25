@@ -51,8 +51,7 @@ public sealed class BrookCursorGrainUnitTests
                 It.Is<EventId>(id =>
                     (id.Id == 1) && (id.Name == nameof(BrookCursorGrainLoggerExtensions.InvalidPrimaryKey))),
                 It.Is<It.IsAnyType>((state, _) =>
-                    (state != null) &&
-                    (state.ToString() == "Failed to parse brook cursor grain primary key 'invalid-key'.")),
+                    state.ToString() == "Failed to parse brook cursor grain primary key 'invalid-key'."),
                 It.Is<Exception>(ex => ex is FormatException),
                 It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
             Times.Once);

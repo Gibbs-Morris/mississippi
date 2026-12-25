@@ -1029,18 +1029,14 @@
           "Microsoft.Bcl.AsyncInterfaces": "6.0.0"
         }
       },
-      "YamlDotNet": {
-        "type": "Transitive",
-        "resolved": "18.1.0",
-        "contentHash": "5K+9KFg2TdTl7VXv88Qzi/0lqK6JFoNP3lRuImPYGRV7K/QYklDyTrj4+A+KAki1JsQi6qKY+hDyY7d6WRqjrw=="
-      },
       "Mississippi.Spring.AppHost": {
         "type": "Project",
         "dependencies": {
           "Aspire.Hosting.AppHost": "[13.6.5, )",
           "Aspire.Hosting.Azure.CosmosDB": "[13.6.5, )",
           "Aspire.Hosting.Azure.Storage": "[13.6.5, )",
-          "Aspire.Hosting.Orleans": "[13.6.5, )"
+          "Aspire.Hosting.Orleans": "[13.6.5, )",
+          "YamlDotNet": "[18.1.2, )"
         }
       },
       "Aspire.Hosting.AppHost": {
@@ -1389,7 +1385,7 @@
       },
       "OpenTelemetry.Exporter.OpenTelemetryProtocol": {
         "type": "CentralTransitive",
-        "requested": "[1.21.0, )",
+        "requested": "[1.22.0, )",
         "resolved": "1.17.0",
         "contentHash": "R1omQOrQpGlS0Cp5UIr/TAiuEA48JrPlgr1NPV5gESiTU7HhWU+ILe2EBSYb1fKdsSavZ7nZkHcUxAzofPqr2A==",
         "dependencies": {
@@ -1398,13 +1394,19 @@
       },
       "OpenTelemetry.Extensions.Hosting": {
         "type": "CentralTransitive",
-        "requested": "[1.21.0, )",
+        "requested": "[1.22.0, )",
         "resolved": "1.17.0",
         "contentHash": "t1OwL/4qgboGMobYVT+UV5zgWnFqCp4Pw8lcsmzh8m2K8PQsTKkyxrC32tqYTMYny3GOW4q5cltE3dTVzLmRew==",
         "dependencies": {
           "Microsoft.Extensions.Hosting.Abstractions": "10.0.0",
           "OpenTelemetry": "1.17.0"
         }
+      },
+      "YamlDotNet": {
+        "type": "CentralTransitive",
+        "requested": "[18.1.2, )",
+        "resolved": "18.1.2",
+        "contentHash": "tICOyA2dfHxfaz1zYUQuos988sMUk/EMjmZ+BR97Y0I6vdjwSdAsIiZM5ev8abxYc+8Sbej1mYCYT2J3sjJ98w=="
       }
     }
   }
