@@ -154,13 +154,13 @@ public sealed class UxProjectionQueryMetricsTests
         }
 
         IInvocation[] delegationLogs = loggerMock.Invocations
-            .Where(i => (i.Method.Name == "Log") && (((EventId)i.Arguments[1]).Id == 3))
+            .Where(i => (i.Method.Name == "Log") && i.Arguments[1] is EventId { Id: 3 })
             .ToArray();
         if (isLoggingEnabled && (readKind == "latest") && !position.NotSet)
         {
             IInvocation invocation = Assert.Single(delegationLogs);
             Assert.Equal(LogLevel.Debug, invocation.Arguments[0]);
-            Assert.Equal("GetAsyncDelegatingToVersion", ((EventId)invocation.Arguments[1]).Name);
+            Assert.Equal("GetAsyncDelegatingToVersion", Assert.IsType<EventId>(invocation.Arguments[1]).Name);
             IReadOnlyList<KeyValuePair<string, object?>> state =
                 Assert.IsType<IReadOnlyList<KeyValuePair<string, object?>>>(invocation.Arguments[2], false);
             Assert.Contains(state, field => (field.Key == "EntityId") && Equals(field.Value, entityId));
