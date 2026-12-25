@@ -5,7 +5,6 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
-using Microsoft.JSInterop;
 
 using Mississippi.Reservoir.Abstractions;
 using Mississippi.Reservoir.Abstractions.Actions;
@@ -530,26 +529,36 @@ public sealed class ReduxDevToolsServiceConnectionTests : IAsyncDisposable
     }
 
     /// <summary>
-    ///     A temporary disconnect should not prevent the next action reaching the browser.
+    ///     After a temporary disconnect, the next dispatch should deliver an action with initialized state.
     /// </summary>
-    /// <returns>A <see cref="Task" /> representing the asynchronous unit test.</returns>
-    [Fact]
-    public async Task SendAsyncResumesAfterBrowserReconnects()
+    /// <param name="operation">The call interrupted by a disconnection.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Theory]
+    [InlineData("import")]
+    [InlineData("connect")]
+    [InlineData("init")]
+    [InlineData("send")]
+    public async Task ServiceResumesAfterBrowserReconnectsAsync(
+        string operation
+    )
     {
         // Arrange
         using Store store = CreateStore();
-        await using ReduxDevToolsService service = CreateService(store);
-        using DotNetObjectReference<ReduxDevToolsService> reference = DotNetObjectReference.Create(service);
-        Assert.True(await interop.ConnectAsync(new object(), reference));
-        jsRuntime.OnSend = _ => throw new JSDisconnectedException("Browser disconnected.");
+        await using ReduxDevToolsService service = CreateService(
+            store,
+            new() { Enablement = ReservoirDevToolsEnablement.Always });
+        jsRuntime.DisconnectOn = operation;
+        service.Initialize();
 
         // Act
-        await interop.SendAsync(new TestAction(), new TestFeatureState());
-        jsRuntime.OnSend = null;
-        await interop.SendAsync(new TestAction(), new TestFeatureState());
+        store.Dispatch(new TestAction());
+        Assert.Equal(0, jsRuntime.SendCount);
+        jsRuntime.DisconnectOn = null;
+        store.Dispatch(new TestAction());
 
         // Assert
-        Assert.Equal(2, jsRuntime.SendCount);
+        Assert.Equal(1, jsRuntime.InitCount);
+        Assert.Equal(1, jsRuntime.SendCount);
     }
 
     /// <summary>

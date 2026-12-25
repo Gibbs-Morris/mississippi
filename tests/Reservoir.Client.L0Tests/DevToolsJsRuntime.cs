@@ -16,6 +16,9 @@ internal sealed class DevToolsJsRuntime : IJSRuntime
     /// <summary>Gets or sets a value indicating whether the extension accepts a connection.</summary>
     internal bool ConnectResult { get; set; } = true;
 
+    /// <summary>Gets or sets the operation interrupted by a simulated disconnection.</summary>
+    internal string? DisconnectOn { get; set; }
+
     /// <summary>Gets the number of module imports.</summary>
     internal int ImportCount { get; private set; }
 
@@ -40,6 +43,11 @@ internal sealed class DevToolsJsRuntime : IJSRuntime
         }
 
         ImportCount++;
+        if (identifier == DisconnectOn)
+        {
+            throw new JSDisconnectedException("Browser disconnected.");
+        }
+
         return new((TValue)(object)new DevToolsJsModule(this));
     }
 

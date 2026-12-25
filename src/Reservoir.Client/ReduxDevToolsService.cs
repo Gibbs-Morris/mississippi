@@ -348,14 +348,13 @@ internal sealed class ReduxDevToolsService : IAsyncDisposable
         {
             dotNetRef ??= DotNetObjectReference.Create(this);
             bool connected = await Interop.ConnectAsync(BuildOptionsPayload(), dotNetRef);
-            devToolsConnected = connected;
-            if (!connected)
+            devToolsConnected = connected && await Interop.InitAsync(CreateStatePayload(Store.GetStateSnapshot()));
+            if (!devToolsConnected)
             {
                 Logger.DevToolsConnectionFailed();
                 return false;
             }
 
-            await Interop.InitAsync(CreateStatePayload(Store.GetStateSnapshot()));
             Logger.DevToolsConnected();
 
             // Note: committedSnapshot is NOT updated here - it was set in constructor
@@ -480,7 +479,7 @@ internal sealed class ReduxDevToolsService : IAsyncDisposable
             return;
         }
 
-        await Interop.InitAsync(CreateStatePayload(Store.GetStateSnapshot()));
+        devToolsConnected = await Interop.InitAsync(CreateStatePayload(Store.GetStateSnapshot()));
     }
 
     private bool IsEnabled()

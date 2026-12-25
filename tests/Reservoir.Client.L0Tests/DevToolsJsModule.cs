@@ -28,6 +28,11 @@ internal readonly record struct DevToolsJsModule : IJSObjectReference
         object?[]? args
     )
     {
+        if (identifier == Runtime.DisconnectOn)
+        {
+            throw new JSDisconnectedException("Browser disconnected.");
+        }
+
         switch (identifier)
         {
             case "connect":

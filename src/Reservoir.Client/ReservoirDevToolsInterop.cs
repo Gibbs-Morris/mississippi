@@ -60,8 +60,8 @@ internal sealed class ReservoirDevToolsInterop : IAsyncDisposable
     /// <summary>
     ///     Disconnects from the Redux DevTools extension.
     /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    public ValueTask DisconnectAsync() => InvokeModuleAsync("disconnect");
+    /// <returns>True if the module received the call.</returns>
+    public ValueTask<bool> DisconnectAsync() => InvokeModuleAsync("disconnect");
 
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
@@ -77,8 +77,8 @@ internal sealed class ReservoirDevToolsInterop : IAsyncDisposable
     ///     Initializes the DevTools state.
     /// </summary>
     /// <param name="state">The initial state.</param>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    public ValueTask InitAsync(
+    /// <returns>True if the module received the call.</returns>
+    public ValueTask<bool> InitAsync(
         object state
     ) =>
         InvokeModuleAsync("init", state);
@@ -88,30 +88,32 @@ internal sealed class ReservoirDevToolsInterop : IAsyncDisposable
     /// </summary>
     /// <param name="action">The action payload.</param>
     /// <param name="state">The updated state.</param>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    public ValueTask SendAsync(
+    /// <returns>True if the module received the call.</returns>
+    public ValueTask<bool> SendAsync(
         object action,
         object state
     ) =>
         InvokeModuleAsync("send", action, state);
 
-    private async ValueTask InvokeModuleAsync(
+    private async ValueTask<bool> InvokeModuleAsync(
         string identifier,
         params object[] arguments
     )
     {
         if (module is null)
         {
-            return;
+            return false;
         }
 
         try
         {
             await module.InvokeVoidAsync(identifier, arguments);
+            return true;
         }
         catch (JSDisconnectedException)
         {
-            // Drop this update but keep the module for a temporary circuit reconnect.
+            // A later call may succeed if the browser reconnects.
+            return false;
         }
     }
 }
