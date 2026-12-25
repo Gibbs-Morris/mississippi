@@ -36,7 +36,7 @@ the commands; inspect `dotnet --version` before continuing.
 Set-Location (git rev-parse --show-toplevel)
 dotnet --version
 New-Item -ItemType Directory -Force .scratchpad/aqueduct-getting-started | Out-Null
-dotnet new console --framework net10.0 --output .scratchpad/aqueduct-getting-started --name AqueductGettingStarted
+dotnet new console --framework net11.0 --output .scratchpad/aqueduct-getting-started --name AqueductGettingStarted
 dotnet add .scratchpad/aqueduct-getting-started/AqueductGettingStarted.csproj reference src/Sdk.Runtime/Sdk.Runtime.csproj
 ```
 

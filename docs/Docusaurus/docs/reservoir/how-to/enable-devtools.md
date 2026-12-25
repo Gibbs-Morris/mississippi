@@ -17,7 +17,7 @@ Use this setup during client development when you need to inspect state transiti
 
 ## Before you begin
 
-- Have a .NET 10 Blazor WebAssembly client using `Mississippi.Reservoir.Client` and a configured Reservoir builder.
+- Have a .NET 11 Blazor WebAssembly client using `Mississippi.Reservoir.Client` and a configured Reservoir builder.
 - Install the browser extension through the [official Redux DevTools project](https://github.com/reduxjs/redux-devtools#documentation).
 - Keep development data appropriate for browser inspection, and choose sanitizers for fields your application should omit or redact.
 
