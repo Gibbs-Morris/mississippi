@@ -111,7 +111,7 @@ public readonly record struct UxProjectionNotificationKey
                 $"Notification key must be in the form '<projectionTypeName>{Separator}<brookName>{Separator}<entityId>'.");
         }
 
-        int secondSeparator = value.IndexOf(Separator, firstSeparator + 1);
+        int secondSeparator = value.IndexOf(Separator, firstSeparator + 1, StringComparison.Ordinal);
         if (secondSeparator < 0)
         {
             throw new FormatException(

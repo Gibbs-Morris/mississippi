@@ -56,7 +56,7 @@ public sealed class CSharpArchitectureTests : ArchitectureTestBase
                 if (field.Name.EndsWith("k__BackingField", StringComparison.Ordinal))
                 {
                     int propertyEnd = field.Name.IndexOf('>', StringComparison.Ordinal);
-                    string propertyName = field.Name.StartsWith('<') && (propertyEnd > 1)
+                    string propertyName = field.Name.StartsWith('<', StringComparison.Ordinal) && (propertyEnd > 1)
                         ? field.Name.Substring(1, propertyEnd - 1)
                         : string.Empty;
                     const BindingFlags propertyFlags = BindingFlags.Instance |

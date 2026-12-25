@@ -117,7 +117,7 @@ internal sealed class SpringAmountInput : ComponentBase
     {
         int valueStart = value[0] is '+' or '-' ? 1 : 0;
         bool isNegative = value[0] == '-';
-        int decimalPointIndex = value.IndexOf('.', valueStart);
+        int decimalPointIndex = value.IndexOf('.', valueStart, StringComparison.Ordinal);
         int integerEnd = decimalPointIndex < 0 ? value.Length : decimalPointIndex;
         int integerStart = valueStart;
         while ((integerStart < integerEnd) && (value[integerStart] == '0'))
