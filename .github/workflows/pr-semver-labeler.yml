@@ -1,8 +1,8 @@
 name: PR Semver Labeler
 
 on:
-  pull_request_target:
-    types: [opened, reopened, edited]
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -11,6 +11,7 @@ concurrency:
 jobs:
   # Label based on PR title semver suffix.
   label-by-semver:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
     permissions:
       pull-requests: write
