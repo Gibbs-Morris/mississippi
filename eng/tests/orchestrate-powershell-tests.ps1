@@ -30,18 +30,18 @@ $testRunners = @(
 )
 
 try {
-    Import-Module Pester -RequiredVersion 6.2.0 -Force -ErrorAction Stop | Out-Null
+    Import-Module Pester -RequiredVersion 6.3.0 -Force -ErrorAction Stop | Out-Null
 }
 catch {
-    Write-Host 'Pester 6.2.0 is required to run PowerShell tests.' -ForegroundColor Red
+    Write-Host 'Pester 6.3.0 is required to run PowerShell tests.' -ForegroundColor Red
     if ($env:CI) {
-        Write-Host 'Install Pester 6.2.0 in your CI image or a pre-step. Example:' -ForegroundColor Yellow
-        Write-Host '  pwsh -Command "Install-Module -Name Pester -Scope CurrentUser -Force -RequiredVersion 6.2.0"' -ForegroundColor Yellow
+        Write-Host 'Install Pester 6.3.0 in your CI image or a pre-step. Example:' -ForegroundColor Yellow
+        Write-Host '  pwsh -Command "Install-Module -Name Pester -Scope CurrentUser -Force -RequiredVersion 6.3.0"' -ForegroundColor Yellow
         exit 1
     }
     else {
         Write-Host 'Install Pester locally:' -ForegroundColor Yellow
-        Write-Host '  Install-Module -Name Pester -Scope CurrentUser -Force -RequiredVersion 6.2.0' -ForegroundColor Yellow
+        Write-Host '  Install-Module -Name Pester -Scope CurrentUser -Force -RequiredVersion 6.3.0' -ForegroundColor Yellow
         throw
     }
 }
