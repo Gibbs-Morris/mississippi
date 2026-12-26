@@ -1,4 +1,5 @@
 using System;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Threading.Tasks.Sources;
 
@@ -10,7 +11,7 @@ namespace Mississippi.Brooks.Runtime.Storage.Cosmos.L0Tests.Locking;
 /// </summary>
 internal sealed class HeldTimerDisposal : IValueTaskSource
 {
-    private readonly object state = new();
+    private readonly Lock state = new();
 
     private bool completed;
 

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Reflection;
+using System.Threading;
 
 using Mississippi.Brooks.Abstractions.Attributes;
 using Mississippi.DomainModeling.Abstractions;
@@ -29,7 +30,7 @@ internal sealed class SnapshotTypeRegistry : ISnapshotTypeRegistry
 {
     private readonly ConcurrentDictionary<string, Type> nameToType = new(StringComparer.Ordinal);
 
-    private readonly object registrationLock = new();
+    private readonly Lock registrationLock = new();
 
     private readonly ConcurrentDictionary<Type, string> typeToName = new();
 
