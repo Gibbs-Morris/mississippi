@@ -1,5 +1,4 @@
 using System.Diagnostics.Metrics;
-using System.Threading;
 
 
 namespace MississippiSamples.Crescent.L2Tests;
