@@ -231,11 +231,18 @@ public sealed class NotificationDemoTests : BunitContext
         using SemaphoreSlim expandStarted = new(0, 1);
         using SemaphoreSlim expandCompleted = new(0, 1);
         IRenderedComponent<NotificationDemo> cut = null!;
+        string? restoreReference = null;
         Func<Task> dismissCallback = async () =>
         {
             dismissStarted.Release();
             await dismissCompleted.WaitAsync(TestContext.Current.CancellationToken);
             cut.Render(parameters => parameters.Add(c => c.IsVisible, false));
+            if (hasRestoreCallback)
+            {
+                // bUnit clears the reference marker when a later render reuses the button.
+                restoreReference = cut.Find("[data-testid=notification-restore]")
+                    .GetAttribute("blazor:elementReference");
+            }
         };
         Func<MouseEventArgs, Task> expandCallback = async _ =>
         {
@@ -273,8 +280,8 @@ public sealed class NotificationDemoTests : BunitContext
             if (hasRestoreCallback)
             {
                 IElement restore = cut.Find("[data-testid=notification-restore]");
-                expectedFocusReference = restore.GetAttribute("blazor:elementReference")!;
-                Assert.False(string.IsNullOrWhiteSpace(expectedFocusReference), restore.OuterHtml);
+                Assert.False(string.IsNullOrWhiteSpace(restoreReference), restore.OuterHtml);
+                expectedFocusReference = restoreReference;
             }
             else
             {
