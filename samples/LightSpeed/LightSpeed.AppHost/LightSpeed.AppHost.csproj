@@ -11,6 +11,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\LightSpeed.Gateway\LightSpeed.Gateway.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\LightSpeed.Gateway\LightSpeed.Gateway.csproj" ReferenceOutputAssembly="false" Private="false" />
   </ItemGroup>
 </Project>
