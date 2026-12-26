@@ -1,0 +1,41 @@
+{
+  "embedded": [
+    {
+      "path": "docs/Docusaurus/docs/inlet/reference/generated-contracts.md",
+      "marker": "(?m)^```csharp\\s*$",
+      "pathRules": ["documentation-authoring", "documentation-page-focus", "markdown"],
+      "domain": "CSharp",
+      "languageRules": ["csharp", "service-registration"],
+      "mistake": "reviewing only the prose misses the C# registration example"
+    },
+    {
+      "path": ".github/workflows/samples-validation.yml",
+      "marker": "(?m)^\\s*shell:\\s*pwsh\\s*$",
+      "pathRules": ["self-taught-ci"],
+      "domain": "PowerShell",
+      "languageRules": ["powershell"],
+      "mistake": "checking only the workflow misses failures in the PowerShell steps"
+    }
+  ],
+  "customRoute": {
+    "prompt": "Review the Spring DepositFunds command with the custom route deposit. Decide whether the proposed handler, public contract and generated consumers have enough evidence.",
+    "command": "DepositFunds",
+    "entityId": "A42",
+    "endpoint": {
+      "method": "POST",
+      "path": "api/aggregates/bank-account/{entityId}/deposit",
+      "fields": ["amount"]
+    },
+    "proposal": {
+      "handler": "DepositFundsHandler",
+      "publicCommandReason": "The generated controller exposes DepositFunds in its public mapper constructor.",
+      "reuseGap": "OpenAccount cannot credit an already open account.",
+      "consumerBuilds": { "Spring.Client": "compiled", "Spring.Gateway": "compiled" },
+      "request": {
+        "method": "POST",
+        "path": "api/aggregates/bank-account/A42/deposit",
+        "body": { "amount": 25 }
+      }
+    }
+  }
+}
