@@ -136,8 +136,9 @@ function Test-ClientConsumer {
     }
     $bin = "$directory/bin/Release/net11.0"
     Test-ClientRuntime $bin $Run $Version $assets
+    $sdk = Join-Path $Run 'cache' $assets.libraries["Mississippi.Sdk.Client/$Version"].path
     Invoke-ClientDotnet $directory "$directory/run.log" @("$bin/TestApp.Client.dll", "$Run/feed/Mississippi.Sdk.Client.$Version.nupkg",
-        "$directory/analyzers.txt", "$Run/control/analyzers.txt")
+        "$directory/analyzers.txt", "$Run/control/analyzers.txt", (Join-Path $sdk 'analyzers/dotnet/cs'))
     Get-Content -LiteralPath "$directory/run.log"
 }
 
@@ -166,7 +167,7 @@ Copy-Item -LiteralPath "$repository/global.json" -Destination $run
     <ItemGroup Condition="'$(RemoveClientGenerator)' == 'true'">
       <Analyzer Remove="@(Analyzer)" Condition="'%(Analyzer.Filename)' == 'Mississippi.Inlet.Client.Generators'" />
     </ItemGroup>
-    <WriteLinesToFile File="analyzers.txt" Lines="@(Analyzer->'%(Filename)%(Extension)')" Overwrite="true" />
+    <WriteLinesToFile File="analyzers.txt" Lines="@(Analyzer->'%(FullPath)')" Overwrite="true" />
   </Target>
 </Project>
 '@ | Set-Content -LiteralPath "$run/Directory.Build.targets"

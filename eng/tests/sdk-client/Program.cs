@@ -32,8 +32,8 @@ internal static class Program
     {
         using ZipArchive archive = ZipFile.OpenRead(args[0]);
         ClientPackageInspector.VerifyArchive(archive.Entries.Select(entry => entry.FullName));
-        ClientPackageInspector.VerifyCompilerInputs(await File.ReadAllLinesAsync(args[1]), true);
-        ClientPackageInspector.VerifyCompilerInputs(await File.ReadAllLinesAsync(args[2]), false);
+        ClientPackageInspector.VerifyCompilerInputs(await File.ReadAllLinesAsync(args[1]), args[3], true);
+        ClientPackageInspector.VerifyCompilerInputs(await File.ReadAllLinesAsync(args[2]), args[3], false);
         Console.WriteLine(typeof(Features.OrderAggregate.Dtos.CreateOrderRequestDto).FullName);
 
         using OrderHandler handler = new();

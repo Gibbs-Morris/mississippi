@@ -18,6 +18,12 @@ public sealed class ClientPackageInspectorTests
 
     private const string PackagedGenerator = "analyzers/dotnet/cs/" + Generator;
 
+    private static readonly string SdkAnalyzers = Path.Join("sdk", "analyzers", "dotnet", "cs");
+
+    private static readonly string SdkCore = Path.Join(SdkAnalyzers, Core);
+
+    private static readonly string SdkGenerator = Path.Join(SdkAnalyzers, Generator);
+
     /// <summary>
     ///     Accept the SDK library and its two compiler assets in any archive order.
     /// </summary>
@@ -61,13 +67,35 @@ public sealed class ClientPackageInspectorTests
     [Fact]
     public void CompilerCheckDistinguishesTheControlFromTheInstalledSdk()
     {
-        ClientPackageInspector.VerifyCompilerInputs([Core, "Orleans.CodeGenerator.dll", Generator], true);
-        ClientPackageInspector.VerifyCompilerInputs([Core], false);
-        Assert.Throws<InvalidDataException>(() => ClientPackageInspector.VerifyCompilerInputs([Core], true));
-        Assert.Throws<InvalidDataException>(() => ClientPackageInspector.VerifyCompilerInputs([Generator], true));
+        ClientPackageInspector.VerifyCompilerInputs(
+            [SdkCore, "Orleans.CodeGenerator.dll", SdkGenerator],
+            SdkAnalyzers,
+            true);
+        ClientPackageInspector.VerifyCompilerInputs([SdkCore], SdkAnalyzers, false);
+        Assert.Throws<InvalidDataException>(() => ClientPackageInspector.VerifyCompilerInputs([], SdkAnalyzers, false));
         Assert.Throws<InvalidDataException>(() =>
-            ClientPackageInspector.VerifyCompilerInputs([Core, Generator], false));
+            ClientPackageInspector.VerifyCompilerInputs([SdkCore], SdkAnalyzers, true));
         Assert.Throws<InvalidDataException>(() =>
-            ClientPackageInspector.VerifyCompilerInputs([Core, Generator, Generator], true));
+            ClientPackageInspector.VerifyCompilerInputs([SdkGenerator], SdkAnalyzers, true));
+        Assert.Throws<InvalidDataException>(() =>
+            ClientPackageInspector.VerifyCompilerInputs([SdkCore, SdkGenerator], SdkAnalyzers, false));
+        Assert.Throws<InvalidDataException>(() =>
+            ClientPackageInspector.VerifyCompilerInputs([SdkCore, SdkGenerator, SdkGenerator], SdkAnalyzers, true));
+    }
+
+    /// <summary>
+    ///     Reject same-named analyzers supplied by another package or build import.
+    /// </summary>
+    [Fact]
+    public void CompilerCheckRequiresTheSdkCopiesInBothBuilds()
+    {
+        string otherCore = Path.Join("other", Core);
+        string otherGenerator = Path.Join("other", Generator);
+        Assert.Throws<InvalidDataException>(() =>
+            ClientPackageInspector.VerifyCompilerInputs([SdkCore, otherGenerator], SdkAnalyzers, true));
+        Assert.Throws<InvalidDataException>(() =>
+            ClientPackageInspector.VerifyCompilerInputs([otherCore, SdkGenerator], SdkAnalyzers, true));
+        Assert.Throws<InvalidDataException>(() =>
+            ClientPackageInspector.VerifyCompilerInputs([otherCore], SdkAnalyzers, false));
     }
 }

@@ -36,17 +36,21 @@ internal static class ClientPackageInspector
     /// <summary>
     ///     Check the Mississippi analyzer list passed to the compiler, including the missing-generator control.
     /// </summary>
-    /// <param name="fileNames">File names of the resolved analyzers.</param>
+    /// <param name="paths">Full paths of the resolved analyzers.</param>
+    /// <param name="sdkAnalyzers">The analyzer directory in the restored client SDK.</param>
     /// <param name="expectGenerator">Whether the client generator should run.</param>
     public static void VerifyCompilerInputs(
-        IEnumerable<string> fileNames,
+        IEnumerable<string> paths,
+        string sdkAnalyzers,
         bool expectGenerator
     )
     {
-        ArgumentNullException.ThrowIfNull(fileNames);
+        ArgumentNullException.ThrowIfNull(paths);
+        ArgumentException.ThrowIfNullOrEmpty(sdkAnalyzers);
+        string core = Path.Join(sdkAnalyzers, Core);
         RequireExactly(
-            fileNames.Where(name => name.StartsWith("Mississippi.", StringComparison.OrdinalIgnoreCase)),
-            expectGenerator ? [Generator, Core] : [Core]);
+            paths.Where(path => Path.GetFileName(path).StartsWith("Mississippi.", StringComparison.OrdinalIgnoreCase)),
+            expectGenerator ? [Path.Join(sdkAnalyzers, Generator), core] : [core]);
     }
 
     private static void RequireExactly(
