@@ -1,13 +1,13 @@
 using System;
 
 using ArchUnitNET.Domain;
-using ArchUnitNET.Fluent;
 using ArchUnitNET.Fluent.Syntax.Elements.Types.Classes;
 using ArchUnitNET.xUnitV3;
 
 using Mississippi.Brooks.Serialization.Json;
 
 using MississippiTests.Architecture.L0Tests.Fixtures.Registrations;
+using MississippiTests.Architecture.L0Tests.Registrations;
 
 using static ArchUnitNET.Fluent.ArchRuleDefinition;
 
@@ -23,7 +23,7 @@ namespace Mississippi.Architecture.L0Tests;
 /// <remarks>
 ///     Rules enforced:
 ///     - ServiceRegistration classes MUST be static.
-///     - ServiceRegistration classes expose Add{Feature}() extension methods.
+///     - Supported roots expose Add operations or terminal UseMississippi extensions.
 /// </remarks>
 public sealed class ServiceRegistrationArchitectureTests : ArchitectureTestBase
 {
@@ -53,28 +53,6 @@ public sealed class ServiceRegistrationArchitectureTests : ArchitectureTestBase
             StaticRegistrationRule.Evaluate(model),
             result => result.EvaluatedObject is Class type && (type.FullName == fixture.FullName));
         return model;
-    }
-
-    /// <summary>
-    ///     Verifies that service registration classes are public (they provide the DI entry point).
-    /// </summary>
-    /// <remarks>
-    ///     Per service-registration.instructions.md: "public registration MUST exist at product/feature boundaries".
-    /// </remarks>
-    [Fact]
-    public void PublicServiceRegistrationClassesShouldBePublic()
-    {
-        // Note: Some internal registrations are called by parent registrations
-        // This test just ensures naming consistency
-        IArchRule rule = Classes()
-            .That()
-            .Are(ServiceRegistrationClasses)
-            .And()
-            .ArePublic()
-            .Should()
-            .BePublic()
-            .Because("public service registrations provide DI entry points per service-registration.instructions.md");
-        rule.Check(ArchitectureModel);
     }
 
     /// <summary>
@@ -110,5 +88,17 @@ public sealed class ServiceRegistrationArchitectureTests : ArchitectureTestBase
         FailedArchRuleException failure = Assert.Throws<FailedArchRuleException>(() =>
             StaticRegistrationRule.Check(model));
         Assert.Contains(typeof(AccidentRegistrations).FullName!, failure.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Verifies that each supported feature exposes its public registration or terminal host extension.
+    /// </summary>
+    [Fact]
+    public void SupportedRegistrationEntryPointsShouldBeAvailable()
+    {
+        string[] violations = RegistrationRoot.FindViolations(
+            MississippiAssemblies,
+            SupportedRegistrationRoots.GetRoots());
+        Assert.True(violations.Length == 0, string.Join(Environment.NewLine, violations));
     }
 }
