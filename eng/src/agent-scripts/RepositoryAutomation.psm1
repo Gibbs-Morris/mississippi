@@ -3230,6 +3230,19 @@ function Get-PinnedAspireVersion {
     return $pins[0].GetAttribute('Version')
 }
 
+function Assert-AspireBundleExecutable {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$Path)
+
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf) -or (Get-Item -LiteralPath $Path).Length -eq 0) {
+        throw "Missing or empty Aspire bundle executable at $Path."
+    }
+    if (-not $IsWindows) {
+        # Check the current runner's access without starting the executable.
+        $null = Invoke-RepositoryProcess -FilePath test -Arguments @('-x', $Path) -ErrorMessage "Aspire bundle file is not executable: $Path."
+    }
+}
+
 function Initialize-RepositoryAspire {
     [CmdletBinding()]
     param(
@@ -3266,15 +3279,8 @@ function Initialize-RepositoryAspire {
         $dcpDirectory = Join-Path $bundle 'dcp'
         $dcpPath = Join-Path $dcpDirectory "dcp$suffix"
         $dashboardPath = Join-Path $bundle "dashboard/Aspire.Dashboard$suffix"
-        foreach ($path in @($dcpPath, $dashboardPath)) {
-            if (-not (Test-Path -LiteralPath $path -PathType Leaf) -or (Get-Item -LiteralPath $path).Length -eq 0) {
-                throw "Missing or empty Aspire bundle executable at $path."
-            }
-            if (-not $IsWindows) {
-                # Check the current runner's access without starting either executable.
-                Invoke-RepositoryProcess -FilePath test -Arguments @('-x', $path) -ErrorMessage "Aspire bundle file is not executable: $path."
-            }
-        }
+        Assert-AspireBundleExecutable -Path $dcpPath
+        Assert-AspireBundleExecutable -Path $dashboardPath
     }
     catch {
         throw "Aspire $Version setup failed. $($_.Exception.Message)"
