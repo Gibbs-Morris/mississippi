@@ -338,11 +338,6 @@ internal sealed class ReduxDevToolsService : IAsyncDisposable
             return false;
         }
 
-        if (devToolsConnected)
-        {
-            return true;
-        }
-
         await devToolsLock.WaitAsync();
         try
         {
