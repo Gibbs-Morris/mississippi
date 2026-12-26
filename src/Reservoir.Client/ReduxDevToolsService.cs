@@ -333,7 +333,7 @@ internal sealed class ReduxDevToolsService : IAsyncDisposable
 
     private async Task<bool> EnsureConnectedAsync()
     {
-        if (!IsEnabled())
+        if (!IsEnabled() || storeEventsSubscription is not { } subscription)
         {
             return false;
         }
@@ -346,6 +346,11 @@ internal sealed class ReduxDevToolsService : IAsyncDisposable
         await devToolsLock.WaitAsync();
         try
         {
+            if (!ReferenceEquals(subscription, storeEventsSubscription))
+            {
+                return false;
+            }
+
             if (devToolsConnected)
             {
                 return true;
@@ -353,8 +358,7 @@ internal sealed class ReduxDevToolsService : IAsyncDisposable
 
             dotNetRef ??= DotNetObjectReference.Create(this);
             bool connected = await Interop.ConnectAsync(BuildOptionsPayload(), dotNetRef);
-            devToolsConnected = connected && await Interop.InitAsync(CreateStatePayload(Store.GetStateSnapshot()));
-            if (!devToolsConnected)
+            if (!connected || !await InitializeStateAsync(subscription))
             {
                 Logger.DevToolsConnectionFailed();
                 return false;
@@ -477,14 +481,28 @@ internal sealed class ReduxDevToolsService : IAsyncDisposable
         }
     }
 
-    private async Task InitDevToolsAsync()
+    private Task InitDevToolsAsync() =>
+        devToolsConnected && storeEventsSubscription is { } subscription
+            ? InitializeStateAsync(subscription)
+            : Task.CompletedTask;
+
+    private async Task<bool> InitializeStateAsync(
+        IDisposable subscription
+    )
     {
-        if (!devToolsConnected)
+        if (!ReferenceEquals(subscription, storeEventsSubscription))
         {
-            return;
+            return false;
         }
 
-        devToolsConnected = await Interop.InitAsync(CreateStatePayload(Store.GetStateSnapshot()));
+        bool initialized = await Interop.InitAsync(CreateStatePayload(Store.GetStateSnapshot()));
+        if (!ReferenceEquals(subscription, storeEventsSubscription))
+        {
+            return false;
+        }
+
+        devToolsConnected = initialized;
+        return initialized;
     }
 
     private bool IsEnabled()

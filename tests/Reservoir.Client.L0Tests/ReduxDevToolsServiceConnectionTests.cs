@@ -598,6 +598,57 @@ public sealed class ReduxDevToolsServiceConnectionTests : IAsyncDisposable
     }
 
     /// <summary>
+    ///     A stopped initialization must not mark a restarted service as connected.
+    /// </summary>
+    /// <param name="fromMessage">Whether the paused initialization comes from a DevTools message.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task StopInvalidatesPendingInitializationAsync(
+        bool fromMessage
+    )
+    {
+        using Store store = CreateStore();
+        await using ReduxDevToolsService service = CreateService(
+            store,
+            new()
+            {
+                Enablement = ReservoirDevToolsEnablement.Always,
+            });
+        using SemaphoreSlim initialization = new(0, 1);
+        TaskCompletionSource sent = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        service.Initialize();
+        if (fromMessage)
+        {
+            store.Dispatch(new TestAction());
+        }
+
+        jsRuntime.OnInitAsync = async () => await initialization.WaitAsync(TestContext.Current.CancellationToken);
+        jsRuntime.OnSend = _ => sent.TrySetResult();
+        Task message = Task.CompletedTask;
+        if (fromMessage)
+        {
+            message = service.OnDevToolsMessageAsync("""{"type":"DISPATCH","payload":{"type":"COMMIT"}}""");
+        }
+        else
+        {
+            store.Dispatch(new TestAction());
+        }
+
+        Assert.Equal(fromMessage ? 2 : 1, jsRuntime.InitCount);
+        service.Stop();
+        service.Initialize();
+        jsRuntime.OnInitAsync = () => Task.CompletedTask;
+        initialization.Release();
+        await message;
+        store.Dispatch(new TestAction());
+        await sent.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        Assert.Equal(2, jsRuntime.ConnectCount);
+        Assert.Equal(fromMessage ? 2 : 1, jsRuntime.SendCount);
+    }
+
+    /// <summary>
     ///     Stop should unsubscribe from store events.
     /// </summary>
     /// <returns>A <see cref="Task" /> representing the asynchronous unit test.</returns>
