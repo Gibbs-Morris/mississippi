@@ -420,6 +420,38 @@ public sealed class AqueductHubLifetimeManagerTests
     }
 
     /// <summary>
+    ///     A synchronous failure for one group or user must not prevent later sends from completing.
+    /// </summary>
+    /// <param name="sendToUsers">Whether to address users through their individual groups.</param>
+    /// <returns>A task representing the test.</returns>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SendBatchWaitsForOtherRecipientsAfterSynchronousFailure(
+        bool sendToUsers
+    )
+    {
+        string prefix = sendToUsers ? "user:" : string.Empty;
+        InvalidOperationException failure = new("Lookup failed");
+        IAqueductGrainFactory factory = Substitute.For<IAqueductGrainFactory>();
+        factory.GetGroupGrain("TestAqueductHub", prefix + "first").Returns(_ => throw failure);
+        ISignalRGroupGrain second = Substitute.For<ISignalRGroupGrain>();
+        factory.GetGroupGrain("TestAqueductHub", prefix + "second").Returns(second);
+        TaskCompletionSource pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        second.SendMessageAsync("update", Arg.Any<ImmutableArray<object?>>()).Returns(pending.Task);
+        using AqueductHubLifetimeManager<TestAqueductHub> manager = CreateManager(grainFactory: factory);
+        Task send = sendToUsers
+            ? manager.SendUsersAsync(["first", "second"], "update", [], TestContext.Current.CancellationToken)
+            : manager.SendGroupsAsync(["first", "second"], "update", [], TestContext.Current.CancellationToken);
+        Assert.False(send.IsCompleted);
+        pending.SetResult();
+        InvalidOperationException observed = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            send.WaitAsync(TestContext.Current.CancellationToken));
+        Assert.Same(failure, observed);
+        await second.Received(1).SendMessageAsync("update", Arg.Any<ImmutableArray<object?>>());
+    }
+
+    /// <summary>
     ///     SendConnectionAsync should route via client grain if not local.
     /// </summary>
     /// <returns>A task representing the test operation.</returns>

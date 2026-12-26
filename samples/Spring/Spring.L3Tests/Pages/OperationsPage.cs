@@ -44,8 +44,8 @@ public sealed partial class OperationsPage
     ///     Clicks the Deposit button in the first account panel.
     /// </summary>
     /// <returns>A task representing the async operation.</returns>
-    public async Task ClickDepositAsync() =>
-        await AccountAPanel.GetByRole(
+    public Task ClickDepositAsync() =>
+        AccountAPanel.GetByRole(
                 AriaRole.Button,
                 new()
                 {
@@ -57,8 +57,8 @@ public sealed partial class OperationsPage
     ///     Clicks the Open Account button in the first account panel.
     /// </summary>
     /// <returns>A task representing the async operation.</returns>
-    public async Task ClickOpenAccountAsync() =>
-        await AccountAPanel.GetByRole(
+    public Task ClickOpenAccountAsync() =>
+        AccountAPanel.GetByRole(
                 AriaRole.Button,
                 new()
                 {
@@ -72,10 +72,10 @@ public sealed partial class OperationsPage
     /// </summary>
     /// <param name="account">The account slot, A or B.</param>
     /// <returns>A task representing the async operation.</returns>
-    public async Task ClickStartTransferAsync(
+    public Task ClickStartTransferAsync(
         string account = "A"
     ) =>
-        await GetAccountPanel(account)
+        GetAccountPanel(account)
             .GetByRole(
                 AriaRole.Button,
                 new()
@@ -89,8 +89,8 @@ public sealed partial class OperationsPage
     ///     Clicks the Withdraw button in the first account panel.
     /// </summary>
     /// <returns>A task representing the async operation.</returns>
-    public async Task ClickWithdrawAsync() =>
-        await AccountAPanel.GetByRole(
+    public Task ClickWithdrawAsync() =>
+        AccountAPanel.GetByRole(
                 AriaRole.Button,
                 new()
                 {
@@ -103,10 +103,10 @@ public sealed partial class OperationsPage
     /// </summary>
     /// <param name="amount">The amount to deposit.</param>
     /// <returns>A task representing the async operation.</returns>
-    public async Task EnterDepositAmountAsync(
+    public Task EnterDepositAmountAsync(
         decimal amount
     ) =>
-        await AccountAPanel.GetByLabel(
+        AccountAPanel.GetByLabel(
                 "Account A deposit amount (£)",
                 new()
                 {
@@ -119,10 +119,10 @@ public sealed partial class OperationsPage
     /// </summary>
     /// <param name="holderName">The holder name to enter.</param>
     /// <returns>A task representing the async operation.</returns>
-    public async Task EnterHolderNameAsync(
+    public Task EnterHolderNameAsync(
         string holderName
     ) =>
-        await AccountAPanel.GetByLabel(
+        AccountAPanel.GetByLabel(
                 "Account A holder name",
                 new()
                 {
@@ -135,10 +135,10 @@ public sealed partial class OperationsPage
     /// </summary>
     /// <param name="amount">The initial deposit amount.</param>
     /// <returns>A task representing the async operation.</returns>
-    public async Task EnterInitialDepositAsync(
+    public Task EnterInitialDepositAsync(
         decimal amount
     ) =>
-        await AccountAPanel.GetByLabel(
+        AccountAPanel.GetByLabel(
                 "Account A initial deposit (£)",
                 new()
                 {
@@ -188,7 +188,7 @@ public sealed partial class OperationsPage
     /// </summary>
     /// <param name="account">The account slot, A or B.</param>
     /// <returns>The account ID text, or null if not present.</returns>
-    public async Task<string?> GetAccountHeaderAsync(
+    public Task<string?> GetAccountHeaderAsync(
         string account = "A"
     )
     {
@@ -199,7 +199,7 @@ public sealed partial class OperationsPage
             var _ => throw new ArgumentOutOfRangeException(nameof(account), account, "Account slot must be A or B."),
         };
         ILocator accountHeader = GetAccountPanel(account).Locator(headingId);
-        return await accountHeader.TextContentAsync();
+        return accountHeader.TextContentAsync();
     }
 
     /// <summary>Get the displayed balance from the first account panel's projection.</summary>
@@ -256,17 +256,17 @@ public sealed partial class OperationsPage
     ///     Gets the page title (h1 element).
     /// </summary>
     /// <returns>The page title.</returns>
-    public async Task<string?> GetTitleAsync() => await page.Locator("h1").TextContentAsync();
+    public Task<string?> GetTitleAsync() => page.Locator("h1").TextContentAsync();
 
     /// <summary>
     ///     Gets the value rendered in the selected account panel's read-only transfer destination.
     /// </summary>
     /// <param name="account">The account slot, A or B.</param>
     /// <returns>The destination account ID shown in the input.</returns>
-    public async Task<string> GetTransferDestinationValueAsync(
+    public Task<string> GetTransferDestinationValueAsync(
         string account = "A"
     ) =>
-        await GetAccountPanel(account)
+        GetAccountPanel(account)
             .GetByLabel(
                 $"Account {account} transfer destination account",
                 new()
@@ -336,11 +336,11 @@ public sealed partial class OperationsPage
     /// <param name="timeout">Optional timeout in milliseconds.</param>
     /// <param name="account">The account slot, A or B.</param>
     /// <returns>A task representing the wait operation.</returns>
-    public async Task WaitForBalanceAsync(
+    public Task WaitForBalanceAsync(
         float? timeout = null,
         string account = "A"
     ) =>
-        await GetAccountPanel(account)
+        GetAccountPanel(account)
             .GetByLabel(
                 $"Account {account} live balance",
                 new()
@@ -361,12 +361,12 @@ public sealed partial class OperationsPage
     /// <param name="timeout">Optional timeout in milliseconds.</param>
     /// <param name="account">The account slot, A or B.</param>
     /// <returns>A task representing the wait operation.</returns>
-    public async Task WaitForBalanceValueAsync(
+    public Task WaitForBalanceValueAsync(
         string expectedBalance,
         float? timeout = null,
         string account = "A"
     ) =>
-        await GetAccountPanel(account)
+        GetAccountPanel(account)
             .GetByLabel(
                 $"Account {account} live balance",
                 new()
@@ -388,10 +388,10 @@ public sealed partial class OperationsPage
     /// <summary>Wait for the command acceptance response to appear.</summary>
     /// <param name="timeout">Optional timeout in milliseconds.</param>
     /// <returns>A task representing the wait operation.</returns>
-    public async Task WaitForCommandSuccessAsync(
+    public Task WaitForCommandSuccessAsync(
         float? timeout = null
     ) =>
-        await page.GetByRole(
+        page.GetByRole(
                 AriaRole.Region,
                 new()
                 {
@@ -415,11 +415,11 @@ public sealed partial class OperationsPage
     /// <param name="expectedStatus">The expected connection status text (e.g., "Connected").</param>
     /// <param name="timeout">Optional timeout in milliseconds.</param>
     /// <returns>A task representing the wait operation.</returns>
-    public async Task WaitForConnectionStatusAsync(
+    public Task WaitForConnectionStatusAsync(
         string expectedStatus,
         float? timeout = null
     ) =>
-        await page.GetByRole(
+        page.GetByRole(
                 AriaRole.Button,
                 new()
                 {
@@ -445,12 +445,12 @@ public sealed partial class OperationsPage
     /// <param name="timeout">Optional timeout in milliseconds.</param>
     /// <param name="account">The account slot, A or B.</param>
     /// <returns>A task representing the wait operation.</returns>
-    public async Task WaitForTransferPhaseAsync(
+    public Task WaitForTransferPhaseAsync(
         string phase,
         float? timeout = null,
         string account = "A"
     ) =>
-        await GetTransferStatus(account)
+        GetTransferStatus(account)
             .GetByText(
                 $"Phase: {phase}",
                 new()

@@ -32,11 +32,11 @@ public sealed class BrookRecoveryServiceTests
         /// <param name="operation">The async operation to execute.</param>
         /// <param name="cancellationToken">The cancellation token.</param>
         /// <returns>A task that completes with the operation result.</returns>
-        public async Task<T> ExecuteAsync<T>(
+        public Task<T> ExecuteAsync<T>(
             Func<Task<T>> operation,
             CancellationToken cancellationToken = default
         ) =>
-            await operation().ConfigureAwait(false);
+            operation();
     }
 
     /// <summary>

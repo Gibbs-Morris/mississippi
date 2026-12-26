@@ -377,7 +377,7 @@ internal sealed class GenericAggregateGrain<TAggregate>
         lastKnownPosition = new BrookPosition(currentPosition.Value + events.Length);
     }
 
-    private async Task AppendSagaCompensationAsync(
+    private Task AppendSagaCompensationAsync(
         SagaStepFailed failed,
         BrookPosition confirmedPosition
     )
@@ -387,7 +387,7 @@ internal sealed class GenericAggregateGrain<TAggregate>
             FromStepIndex = failed.StepIndex - 1,
         };
         Logger.SagaReminderAppendingCompensation(failed.StepIndex, compensating.FromStepIndex, brookKey);
-        await PersistEventsAndDispatchEffectsAsync(
+        return PersistEventsAndDispatchEffectsAsync(
             [compensating],
             confirmedPosition,
             nameof(ReceiveReminder),
@@ -896,17 +896,17 @@ internal sealed class GenericAggregateGrain<TAggregate>
             confirmedPosition);
     }
 
-    private async Task RegisterSagaReminderIfNeededAsync(
+    private Task RegisterSagaReminderIfNeededAsync(
         IReadOnlyList<object> events
     )
     {
         if (!IsSagaAggregateType || !events.Any(SagaLifecycleEventClassifier.IsOrchestrationLifecycleEvent))
         {
-            return;
+            return Task.CompletedTask;
         }
 
         Logger.SagaReminderRegistering(SagaResumeReminderName, brookKey);
-        await SagaReminderRegistry.RegisterOrUpdateAsync(
+        return SagaReminderRegistry.RegisterOrUpdateAsync(
             this,
             SagaResumeReminderName,
             SagaResumeReminderDueTime,

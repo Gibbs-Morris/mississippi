@@ -50,9 +50,9 @@
       },
       "Microsoft.VisualStudio.Threading.Analyzers": {
         "type": "Direct",
-        "requested": "[18.7.65, )",
-        "resolved": "18.7.65",
-        "contentHash": "xV/Z58vdum2GY6L9KyOurIzTVLJENs8qec1vLM0sHCHv04/6TcrTgdRTx3IRguQ6KVGdk9jQ6k63BeDXxogtoQ=="
+        "requested": "[18.13.4, )",
+        "resolved": "18.13.4",
+        "contentHash": "R/EkzNp9FRxDC5m81PVtytvlXgy04CKEv6YL4gvcooK1/UcfFfMyN6dec27O4kcmRc7dhooZZ2jkRsE2Ajv9uw=="
       },
       "Moq": {
         "type": "Direct",

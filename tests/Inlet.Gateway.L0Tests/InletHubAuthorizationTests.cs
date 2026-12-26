@@ -105,7 +105,7 @@ public sealed class InletHubAuthorizationTests
     ///     Invokes the private authorization helper used by subscription flow.
     /// </summary>
     /// <returns>A task that completes when authorization logic has executed.</returns>
-    private static async Task InvokeAuthorizeSubscriptionAsync(
+    private static Task InvokeAuthorizeSubscriptionAsync(
         InletHub hub,
         string path = "/api/test-projection",
         string entityId = "entity-1"
@@ -114,8 +114,7 @@ public sealed class InletHubAuthorizationTests
         MethodInfo method = typeof(InletHub).GetMethod(
             "AuthorizeSubscriptionAsync",
             BindingFlags.Instance | BindingFlags.NonPublic)!;
-        Task authorizationTask = (Task)method.Invoke(hub, [path, entityId])!;
-        await authorizationTask;
+        return (Task)method.Invoke(hub, [path, entityId])!;
     }
 
     private sealed record AuthorizationDependencies(

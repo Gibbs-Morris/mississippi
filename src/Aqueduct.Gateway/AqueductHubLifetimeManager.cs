@@ -112,7 +112,7 @@ public sealed class AqueductHubLifetimeManager<THub>
     private static string DeriveHubName() => typeof(THub).Name;
 
     /// <inheritdoc />
-    public override async Task AddToGroupAsync(
+    public override Task AddToGroupAsync(
         string connectionId,
         string groupName,
         CancellationToken cancellationToken = default
@@ -122,7 +122,7 @@ public sealed class AqueductHubLifetimeManager<THub>
         ArgumentException.ThrowIfNullOrEmpty(groupName);
         Logger.AddingToGroup(connectionId, groupName, hubName);
         ISignalRClientGrain clientGrain = GetClientGrain(connectionId);
-        await clientGrain.AddToGroupAsync(groupName).ConfigureAwait(false);
+        return clientGrain.AddToGroupAsync(groupName);
     }
 
     /// <inheritdoc />
@@ -181,7 +181,7 @@ public sealed class AqueductHubLifetimeManager<THub>
     }
 
     /// <inheritdoc />
-    public override async Task RemoveFromGroupAsync(
+    public override Task RemoveFromGroupAsync(
         string connectionId,
         string groupName,
         CancellationToken cancellationToken = default
@@ -191,7 +191,7 @@ public sealed class AqueductHubLifetimeManager<THub>
         ArgumentException.ThrowIfNullOrEmpty(groupName);
         Logger.RemovingFromGroup(connectionId, groupName, hubName);
         ISignalRClientGrain clientGrain = GetClientGrain(connectionId);
-        await clientGrain.RemoveFromGroupAsync(groupName).ConfigureAwait(false);
+        return clientGrain.RemoveFromGroupAsync(groupName);
     }
 
     /// <inheritdoc />
@@ -255,7 +255,7 @@ public sealed class AqueductHubLifetimeManager<THub>
     }
 
     /// <inheritdoc />
-    public override async Task SendConnectionsAsync(
+    public override Task SendConnectionsAsync(
         IReadOnlyList<string> connectionIds,
         string methodName,
         object?[] args,
@@ -265,11 +265,11 @@ public sealed class AqueductHubLifetimeManager<THub>
         ArgumentNullException.ThrowIfNull(connectionIds);
         IEnumerable<Task> tasks =
             connectionIds.Select(id => SendConnectionAsync(id, methodName, args, cancellationToken));
-        await Task.WhenAll(tasks).ConfigureAwait(false);
+        return Task.WhenAll(tasks);
     }
 
     /// <inheritdoc />
-    public override async Task SendGroupAsync(
+    public override Task SendGroupAsync(
         string groupName,
         string methodName,
         object?[] args,
@@ -280,7 +280,7 @@ public sealed class AqueductHubLifetimeManager<THub>
         ArgumentException.ThrowIfNullOrEmpty(methodName);
         Logger.SendingToGroup(groupName, methodName, hubName);
         ISignalRGroupGrain groupGrain = GetGroupGrain(groupName);
-        await groupGrain.SendMessageAsync(methodName, [.. args ?? []]).ConfigureAwait(false);
+        return groupGrain.SendMessageAsync(methodName, [.. args ?? []]);
     }
 
     /// <inheritdoc />
@@ -305,7 +305,7 @@ public sealed class AqueductHubLifetimeManager<THub>
     }
 
     /// <inheritdoc />
-    public override async Task SendGroupsAsync(
+    public override Task SendGroupsAsync(
         IReadOnlyList<string> groupNames,
         string methodName,
         object?[] args,
@@ -313,12 +313,13 @@ public sealed class AqueductHubLifetimeManager<THub>
     )
     {
         ArgumentNullException.ThrowIfNull(groupNames);
-        IEnumerable<Task> tasks = groupNames.Select(g => SendGroupAsync(g, methodName, args, cancellationToken));
-        await Task.WhenAll(tasks).ConfigureAwait(false);
+        IEnumerable<Task> tasks = groupNames.Select(async g =>
+            await SendGroupAsync(g, methodName, args, cancellationToken).ConfigureAwait(false));
+        return Task.WhenAll(tasks);
     }
 
     /// <inheritdoc />
-    public override async Task SendUserAsync(
+    public override Task SendUserAsync(
         string userId,
         string methodName,
         object?[] args,
@@ -330,11 +331,11 @@ public sealed class AqueductHubLifetimeManager<THub>
 
         // Users are tracked via groups named by user ID
         string userGroupName = $"user:{userId}";
-        await SendGroupAsync(userGroupName, methodName, args, cancellationToken).ConfigureAwait(false);
+        return SendGroupAsync(userGroupName, methodName, args, cancellationToken);
     }
 
     /// <inheritdoc />
-    public override async Task SendUsersAsync(
+    public override Task SendUsersAsync(
         IReadOnlyList<string> userIds,
         string methodName,
         object?[] args,
@@ -342,8 +343,9 @@ public sealed class AqueductHubLifetimeManager<THub>
     )
     {
         ArgumentNullException.ThrowIfNull(userIds);
-        IEnumerable<Task> tasks = userIds.Select(u => SendUserAsync(u, methodName, args, cancellationToken));
-        await Task.WhenAll(tasks).ConfigureAwait(false);
+        IEnumerable<Task> tasks = userIds.Select(async u =>
+            await SendUserAsync(u, methodName, args, cancellationToken).ConfigureAwait(false));
+        return Task.WhenAll(tasks);
     }
 
     private async Task EnsureStreamSetupAsync(

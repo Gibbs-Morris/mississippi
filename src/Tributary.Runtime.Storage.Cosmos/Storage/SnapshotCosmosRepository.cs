@@ -178,7 +178,7 @@ internal sealed class SnapshotCosmosRepository : ISnapshotCosmosRepository
     }
 
     /// <inheritdoc />
-    public async Task WriteAsync(
+    public Task WriteAsync(
         SnapshotKey snapshotKey,
         SnapshotEnvelope snapshot,
         CancellationToken cancellationToken = default
@@ -187,7 +187,6 @@ internal sealed class SnapshotCosmosRepository : ISnapshotCosmosRepository
         SnapshotWriteModel writeModel = new(snapshotKey, snapshot);
         SnapshotStorageModel storageModel = WriteModelToStorageMapper.Map(writeModel);
         SnapshotDocument document = StorageToDocumentMapper.Map(storageModel);
-        await ContainerOperations.UpsertDocumentAsync(ToPartitionKey(snapshotKey.Stream), document, cancellationToken)
-            .ConfigureAwait(false);
+        return ContainerOperations.UpsertDocumentAsync(ToPartitionKey(snapshotKey.Stream), document, cancellationToken);
     }
 }

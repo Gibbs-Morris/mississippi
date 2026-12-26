@@ -44,11 +44,6 @@ internal sealed class StartupStatusServer : IAsyncDisposable
     public string BaseUri => Application.Urls.Single() + "/";
 
     /// <summary>
-    ///     Gets the barrier completed when the first negotiation arrives.
-    /// </summary>
-    public Task FirstNegotiation => firstNegotiation.Task;
-
-    /// <summary>
     ///     Gets the number of negotiation requests received.
     /// </summary>
     public int NegotiationCount => Volatile.Read(ref negotiationCount);
@@ -81,6 +76,18 @@ internal sealed class StartupStatusServer : IAsyncDisposable
         CancellationToken cancellationToken
     ) =>
         Application.StartAsync(cancellationToken);
+
+    /// <summary>
+    ///     Waits for the first negotiation request.
+    /// </summary>
+    /// <param name="timeout">The maximum time to wait.</param>
+    /// <param name="cancellationToken">The token that cancels the wait.</param>
+    /// <returns>A task that completes when the first negotiation arrives.</returns>
+    public Task WaitForFirstNegotiationAsync(
+        TimeSpan timeout,
+        CancellationToken cancellationToken
+    ) =>
+        firstNegotiation.Task.WaitAsync(timeout, cancellationToken);
 
     private async Task HandleNegotiationAsync(
         HttpContext context,

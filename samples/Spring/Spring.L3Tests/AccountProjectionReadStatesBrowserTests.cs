@@ -145,7 +145,7 @@ public sealed class AccountProjectionReadStatesBrowserTests
     [InlineData(320, true)]
     [InlineData(390, true)]
     [InlineData(1440, true)]
-    public async Task FailedAccountReadsHideMissingEmptyAndCachedOutcomesAsync(
+    public Task FailedAccountReadsHideMissingEmptyAndCachedOutcomesAsync(
         int viewportWidth,
         bool loadCachedData
     )
@@ -154,7 +154,7 @@ public sealed class AccountProjectionReadStatesBrowserTests
         string name = "account-reads-error-" +
                       (loadCachedData ? "cached-" : "cold-") +
                       viewportWidth.ToString(CultureInfo.InvariantCulture);
-        await RunJourneyAsync(
+        return RunJourneyAsync(
             viewportWidth,
             name,
             async page =>
@@ -316,13 +316,13 @@ public sealed class AccountProjectionReadStatesBrowserTests
     [InlineData(320)]
     [InlineData(390)]
     [InlineData(1440)]
-    public async Task FailedTransferReadDoesNotClaimPendingOrFinalSagaOutcomeAsync(
+    public Task FailedTransferReadDoesNotClaimPendingOrFinalSagaOutcomeAsync(
         int viewportWidth
     )
     {
         bool phone = viewportWidth < 768;
         string name = "transfer-read-error-" + viewportWidth.ToString(CultureInfo.InvariantCulture);
-        await RunJourneyAsync(
+        return RunJourneyAsync(
             viewportWidth,
             name,
             async page =>
