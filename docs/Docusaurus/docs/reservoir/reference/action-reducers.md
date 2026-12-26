@@ -35,6 +35,10 @@ Typed indexing uses the exact runtime action type. A reducer indexed for a base 
 
 ## Delegate Reducers
 
+Each `AddReducer<TAction>(reduce)` call registers its own callback in both the `IActionReducer<TAction, TState>` and `IActionReducer<TState>` collections. For the same action and feature state, delegate and class reducers run in registration order. Registering the same callback twice runs it twice.
+
+For example, if two callbacks append `A` and `B` to initially empty text, one matching action produces `AB`. Reversing their registration order produces `BA`.
+
 [`DelegateActionReducer<TAction, TState>`](https://github.com/Gibbs-Morris/mississippi/blob/main/src/Reservoir.Core/DelegateActionReducer.cs) requires a non-null callback. Its `Reduce` method forwards state and action directly to that callback.
 
 Its `TryReduce` method calls the callback when the action is assignable to `TAction` and returns true with the callback's result. Otherwise, it returns false and the original state. This direct assignability check is separate from the root's exact-type index.

@@ -85,10 +85,8 @@ internal static class ReservoirBuilderRegistrations
     {
         ArgumentNullException.ThrowIfNull(reduce);
         services.AddTransient<DelegateActionReducer<TAction, TState>>(_ => new(reduce));
-        services.AddTransient<IActionReducer<TState>>(sp =>
-            sp.GetRequiredService<DelegateActionReducer<TAction, TState>>());
-        services.AddTransient<IActionReducer<TAction, TState>>(sp =>
-            sp.GetRequiredService<DelegateActionReducer<TAction, TState>>());
+        services.AddTransient<IActionReducer<TState>>(_ => new DelegateActionReducer<TAction, TState>(reduce));
+        services.AddTransient<IActionReducer<TAction, TState>>(_ => new DelegateActionReducer<TAction, TState>(reduce));
         AddRootReducer<TState>(services);
         AddFeatureState<TState>(services);
         return services;

@@ -11,6 +11,8 @@ using Mississippi.Reservoir.Abstractions;
 using Mississippi.Reservoir.Abstractions.Actions;
 using Mississippi.Reservoir.Abstractions.State;
 
+using Moq;
+
 
 namespace Mississippi.Reservoir.Core.L0Tests;
 
@@ -19,6 +21,24 @@ namespace Mississippi.Reservoir.Core.L0Tests;
 /// </summary>
 public sealed class ReservoirRegistrationsTests
 {
+    private static TestFeatureState AppendA(
+        TestFeatureState state,
+        TestAction action
+    ) =>
+        state with
+        {
+            Text = state.Text + "A",
+        };
+
+    private static TestFeatureState AppendB(
+        TestFeatureState state,
+        TestAction action
+    ) =>
+        state with
+        {
+            Text = state.Text + "B",
+        };
+
     private static void AssertRootRegistrationIsRejected(
         Action<IReservoirBuilder> register
     )
@@ -40,6 +60,17 @@ public sealed class ReservoirRegistrationsTests
         builder.AddFeatureState<TestFeatureState>(feature => feature.AddActionEffect<TestActionEffect>());
         using ServiceProvider provider = services.BuildServiceProvider();
         Assert.Single(provider.GetServices<IActionEffect<TestFeatureState>>());
+    }
+
+    private static void AssertTransient<TReducer>(
+        ServiceProvider provider
+    )
+        where TReducer : class
+    {
+        TReducer[] first = [.. provider.GetServices<TReducer>()];
+        TReducer[] second = [.. provider.GetServices<TReducer>()];
+        Assert.Equal(first.Length, second.Length);
+        Assert.All(second, (reducer, index) => Assert.NotSame(first[index], reducer));
     }
 
     private sealed class ExistingMarker : IMarker;
@@ -98,6 +129,7 @@ public sealed class ReservoirRegistrationsTests
             state with
             {
                 Counter = state.Counter + 1,
+                Text = state.Text + "C",
             };
     }
 
@@ -113,6 +145,11 @@ public sealed class ReservoirRegistrationsTests
         ///     Gets the counter.
         /// </summary>
         public int Counter { get; init; }
+
+        /// <summary>
+        ///     Gets the trace of applied reducers.
+        /// </summary>
+        public string Text { get; init; } = string.Empty;
     }
 
     /// <summary>
@@ -247,6 +284,100 @@ public sealed class ReservoirRegistrationsTests
 
         // Assert
         Assert.Single(middlewares);
+    }
+
+    /// <summary>
+    ///     Each registration should retain its callback in both reducer collections and in the root.
+    /// </summary>
+    /// <param name="order">The callbacks to register, in order.</param>
+    [Theory]
+    [InlineData("A")]
+    [InlineData("AB")]
+    [InlineData("BA")]
+    [InlineData("AA")]
+    public void AddReducerAppliesEachDelegateOnceInRegistrationOrder(
+        string order
+    )
+    {
+        ServiceCollection services = [];
+        services.AddReservoir()
+            .AddFeatureState<TestFeatureState>(feature =>
+            {
+                foreach (char label in order)
+                {
+                    feature.AddReducer<TestAction>(label == 'A' ? AppendA : AppendB);
+                }
+            });
+        using ServiceProvider provider = services.BuildServiceProvider();
+        TestFeatureState initial = new();
+        TestAction action = new();
+        string[] expected = [.. order.Select(label => label.ToString())];
+        IEnumerable<IActionReducer<TestAction, TestFeatureState>> typed =
+            provider.GetServices<IActionReducer<TestAction, TestFeatureState>>();
+        IEnumerable<IActionReducer<TestFeatureState>>
+            untyped = provider.GetServices<IActionReducer<TestFeatureState>>();
+        IEnumerable<DelegateActionReducer<TestAction, TestFeatureState>> concrete =
+            provider.GetServices<DelegateActionReducer<TestAction, TestFeatureState>>();
+        IRootReducer<TestFeatureState> root = provider.GetRequiredService<IRootReducer<TestFeatureState>>();
+        Assert.Multiple(
+            () => Assert.Equal(order, root.Reduce(initial, action).Text),
+            () => Assert.Equal(expected, typed.Select(reducer => reducer.Reduce(initial, action).Text)),
+            () => Assert.Equal(
+                expected,
+                untyped.Select(reducer =>
+                {
+                    Assert.True(reducer.TryReduce(initial, action, out TestFeatureState result));
+                    return result.Text;
+                })),
+            () => Assert.Equal(expected, concrete.Select(reducer => reducer.Reduce(initial, action).Text)));
+        Assert.Same(initial, root.Reduce(initial, Mock.Of<IAction>()));
+    }
+
+    /// <summary>
+    ///     Each resolution should create fresh wrappers and reduce the supplied state.
+    /// </summary>
+    [Fact]
+    public void AddReducerCreatesFreshDelegateReducersOnEachResolution()
+    {
+        ServiceCollection services = [];
+        services.AddReservoir()
+            .AddFeatureState<TestFeatureState>(feature =>
+                feature.AddReducer<TestAction>(AppendA).AddReducer<TestAction>(AppendB));
+        using ServiceProvider provider = services.BuildServiceProvider();
+        TestAction action = new();
+        IRootReducer<TestFeatureState> first = provider.GetRequiredService<IRootReducer<TestFeatureState>>();
+        Assert.Equal("AB", first.Reduce(new(), action).Text);
+        IRootReducer<TestFeatureState> second = provider.GetRequiredService<IRootReducer<TestFeatureState>>();
+        Assert.NotSame(first, second);
+        Assert.Equal(
+            "startAB",
+            second.Reduce(
+                    new()
+                    {
+                        Text = "start",
+                    },
+                    action)
+                .Text);
+        AssertTransient<IActionReducer<TestAction, TestFeatureState>>(provider);
+        AssertTransient<IActionReducer<TestFeatureState>>(provider);
+        AssertTransient<DelegateActionReducer<TestAction, TestFeatureState>>(provider);
+    }
+
+    /// <summary>
+    ///     Delegate and class reducers should share one registration order.
+    /// </summary>
+    [Fact]
+    public void AddReducerPreservesOrderAcrossDelegateAndClassRegistrations()
+    {
+        ServiceCollection services = [];
+        services.AddReservoir()
+            .AddFeatureState<TestFeatureState>(feature =>
+                feature.AddReducer<TestAction>(AppendA)
+                    .AddReducer<TestAction, TestActionReducer>()
+                    .AddReducer<TestAction>(AppendB));
+        using ServiceProvider provider = services.BuildServiceProvider();
+        IRootReducer<TestFeatureState> root = provider.GetRequiredService<IRootReducer<TestFeatureState>>();
+        Assert.Equal("ACB", root.Reduce(new(), new TestAction()).Text);
     }
 
     /// <summary>
@@ -452,5 +583,24 @@ public sealed class ReservoirRegistrationsTests
         IReservoirBuilder builder = services.AddReservoir();
         services.MakeReadOnly();
         Assert.Throws<InvalidOperationException>(() => builder.AddMiddleware<TestMiddleware>());
+    }
+
+    /// <summary>
+    ///     Typed delegates should run before a fallback even when the fallback was registered first.
+    /// </summary>
+    [Fact]
+    public void RootReducerAppliesTypedDelegatesBeforeFallback()
+    {
+        TestAction action = new();
+        Mock<IActionReducer<string>> fallback = new();
+        string result = "ABF";
+        fallback.Setup(reducer => reducer.TryReduce("AB", action, out result)).Returns(true);
+        RootReducer<string> root = new(
+        [
+            fallback.Object,
+            new DelegateActionReducer<TestAction, string>(static (state, _) => state + "A"),
+            new DelegateActionReducer<TestAction, string>(static (state, _) => state + "B"),
+        ]);
+        Assert.Equal(result, root.Reduce(string.Empty, action));
     }
 }
