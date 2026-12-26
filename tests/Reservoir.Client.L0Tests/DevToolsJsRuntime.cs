@@ -25,6 +25,9 @@ internal sealed class DevToolsJsRuntime : IJSRuntime
     /// <summary>Gets or sets the number of initial state updates.</summary>
     internal int InitCount { get; set; }
 
+    /// <summary>Gets or sets the callback that controls when initialization finishes.</summary>
+    internal Func<Task> OnInitAsync { get; set; } = () => Task.CompletedTask;
+
     /// <summary>Gets or sets the callback for action and state payloads.</summary>
     internal Action<object?[]>? OnSend { get; set; }
 

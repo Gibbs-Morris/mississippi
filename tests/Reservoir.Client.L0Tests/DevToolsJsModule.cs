@@ -23,7 +23,7 @@ internal readonly record struct DevToolsJsModule : IJSObjectReference
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     /// <inheritdoc />
-    public ValueTask<TValue> InvokeAsync<TValue>(
+    public async ValueTask<TValue> InvokeAsync<TValue>(
         string identifier,
         object?[]? args
     )
@@ -37,9 +37,10 @@ internal readonly record struct DevToolsJsModule : IJSObjectReference
         {
             case "connect":
                 Runtime.ConnectCount++;
-                return ValueTask.FromResult((TValue)(object)Runtime.ConnectResult);
+                return (TValue)(object)Runtime.ConnectResult;
             case "init":
                 Runtime.InitCount++;
+                await Runtime.OnInitAsync();
                 break;
             case "send":
                 Runtime.SendCount++;
@@ -51,7 +52,7 @@ internal readonly record struct DevToolsJsModule : IJSObjectReference
                 throw new ArgumentOutOfRangeException(nameof(identifier), identifier, "Unexpected DevTools call.");
         }
 
-        return default;
+        return default!;
     }
 
     /// <inheritdoc />

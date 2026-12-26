@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics.CodeAnalysis;
+using System.Threading;
 using System.Threading.Tasks;
 
 using Microsoft.Extensions.Hosting;
@@ -387,6 +388,41 @@ public sealed class ReduxDevToolsServiceConnectionTests : IAsyncDisposable
         // Act & Assert - should not throw or change state
         await service.OnDevToolsMessageAsync(message);
         Assert.Equal(0, store.GetState<TestFeatureState>().Value);
+    }
+
+    /// <summary>
+    ///     Dispatches that overlap initialization should use the same DevTools connection.
+    /// </summary>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Fact]
+    public async Task OverlappingDispatchesShareOneConnectionAsync()
+    {
+        using Store store = CreateStore();
+        await using ReduxDevToolsService service = CreateService(
+            store,
+            new()
+            {
+                Enablement = ReservoirDevToolsEnablement.Always,
+            });
+        using SemaphoreSlim initialization = new(0, 2);
+        TaskCompletionSource sent = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        jsRuntime.OnInitAsync = async () => await initialization.WaitAsync(TestContext.Current.CancellationToken);
+        int remaining = 2;
+        jsRuntime.OnSend = _ =>
+        {
+            if (Interlocked.Decrement(ref remaining) == 0)
+            {
+                sent.TrySetResult();
+            }
+        };
+        service.Initialize();
+        store.Dispatch(new TestAction());
+        store.Dispatch(new TestAction());
+        Assert.Equal(0, jsRuntime.SendCount);
+        initialization.Release(2);
+        await sent.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        Assert.Equal(1, jsRuntime.ConnectCount);
+        Assert.Equal(1, jsRuntime.InitCount);
     }
 
     /// <summary>

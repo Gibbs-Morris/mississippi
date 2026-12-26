@@ -346,6 +346,11 @@ internal sealed class ReduxDevToolsService : IAsyncDisposable
         await devToolsLock.WaitAsync();
         try
         {
+            if (devToolsConnected)
+            {
+                return true;
+            }
+
             dotNetRef ??= DotNetObjectReference.Create(this);
             bool connected = await Interop.ConnectAsync(BuildOptionsPayload(), dotNetRef);
             devToolsConnected = connected && await Interop.InitAsync(CreateStatePayload(Store.GetStateSnapshot()));
