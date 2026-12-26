@@ -70,6 +70,30 @@ function Test-ClientRestore {
         if ($id -match '\.Generators$|\.Generators\.Core$') { throw "Compiler package in the application graph: $id" }
     }
     $packages | Set-Content -LiteralPath "$Directory/packages.txt"
+    return $assets
+}
+
+function Test-ClientRuntime {
+    param([string]$Bin, [string]$Run, [string]$Version, [hashtable]$Assets)
+
+    $compilerFiles = @(Get-ChildItem -LiteralPath $Bin -File -Recurse | Where-Object Name -Match (
+        '^(Mississippi\..*\.Generators(\.Core)?|Microsoft\.CodeAnalysis(\.CSharp)?)\.dll$'))
+    if ($compilerFiles.Count -eq 0) { return }
+
+    # Orleans already ships Roslyn Common. Allow only its exact runtime file at the application root.
+    $graph = $Assets.targets['net11.0']
+    $orleans = $graph["Mississippi.Common.Abstractions/$Version"].dependencies['Microsoft.Orleans.Sdk']
+    $common = $graph["Microsoft.Orleans.Sdk/$orleans"].dependencies['Microsoft.CodeAnalysis.Common']
+    $package = "Microsoft.CodeAnalysis.Common/$common"
+    $files = @($graph[$package].runtime.Keys -like '*/Microsoft.CodeAnalysis.dll')
+    if ($compilerFiles.Count -ne 1 -or $files.Count -ne 1 -or
+        $compilerFiles[0].FullName -cne (Join-Path $Bin 'Microsoft.CodeAnalysis.dll')) {
+        throw "Unexpected compiler assemblies in $Bin"
+    }
+    $expected = Join-Path $Run 'cache' $Assets.libraries[$package].path $files[0]
+    if ((Get-FileHash -LiteralPath $compilerFiles[0].FullName).Hash -ne (Get-FileHash -LiteralPath $expected).Hash) {
+        throw "Microsoft.CodeAnalysis.dll in $Bin differs from the Orleans dependency $package."
+    }
 }
 
 function Test-ClientConsumer {
@@ -99,7 +123,7 @@ function Test-ClientConsumer {
     }
     Invoke-ClientDotnet $directory "$directory/restore.log" @('restore', $project, '--configfile', "$Run/NuGet.Config",
         '--packages', (Join-Path $Run 'cache'), '-warnaserror')
-    Test-ClientRestore $directory $Run $Version $references
+    $assets = Test-ClientRestore $directory $Run $Version $references
     $control = $Case -eq 'control'
     $build = @('build', $project, '--no-restore', '-c', 'Release', '-warnaserror', '-p:UseSharedCompilation=false')
     if ($control) { $build += '-p:RemoveClientGenerator=true' }
@@ -111,9 +135,7 @@ function Test-ClientConsumer {
         if ($files.Count -ne 1) { throw "Expected one $name, found $($files.Count)." }
     }
     $bin = "$directory/bin/Release/net11.0"
-    if (Get-ChildItem -LiteralPath $bin -File -Recurse | Where-Object Name -Match '^(Mississippi\..*\.Generators(\.Core)?|Microsoft\.CodeAnalysis\.CSharp)\.dll$') {
-        throw "Compiler assemblies leaked into $bin"
-    }
+    Test-ClientRuntime $bin $Run $Version $assets
     Invoke-ClientDotnet $directory "$directory/run.log" @("$bin/TestApp.Client.dll", "$Run/feed/Mississippi.Sdk.Client.$Version.nupkg",
         "$directory/analyzers.txt", "$Run/control/analyzers.txt")
     Get-Content -LiteralPath "$directory/run.log"

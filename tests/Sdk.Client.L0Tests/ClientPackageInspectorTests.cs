@@ -47,6 +47,8 @@ public sealed class ClientPackageInspectorTests
     [InlineData("analyzers/dotnet/cs/Mississippi.Inlet.Runtime.Generators.dll")]
     [InlineData("lib/net11.0/" + Core)]
     [InlineData("analyzers/dotnet/cs/Microsoft.CodeAnalysis.dll")]
+    [InlineData("lib/net11.0/Microsoft.CodeAnalysis.dll")]
+    [InlineData("lib/net11.0/Microsoft.CodeAnalysis.CSharp.dll")]
     public void ArchiveRejectsExtraAssemblies(
         string entry
     ) =>
