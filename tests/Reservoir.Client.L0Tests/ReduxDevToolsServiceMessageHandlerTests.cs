@@ -3,14 +3,11 @@ using System.Threading.Tasks;
 
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
-using Microsoft.JSInterop;
 
 using Mississippi.Reservoir.Abstractions;
 using Mississippi.Reservoir.Abstractions.Actions;
 using Mississippi.Reservoir.Abstractions.State;
 using Mississippi.Reservoir.Core;
-
-using Moq;
 
 
 namespace Mississippi.Reservoir.Client.L0Tests;
@@ -22,19 +19,11 @@ public sealed class ReduxDevToolsServiceMessageHandlerTests : IAsyncDisposable
 {
     private readonly ReservoirDevToolsInterop interop;
 
-    private readonly Mock<IJSObjectReference> jsModuleMock;
-
-    private readonly Mock<IJSRuntime> jsRuntimeMock;
-
     /// <summary>
     ///     Initializes a new instance of the <see cref="ReduxDevToolsServiceMessageHandlerTests" /> class.
     /// </summary>
-    public ReduxDevToolsServiceMessageHandlerTests()
-    {
-        jsRuntimeMock = new();
-        jsModuleMock = new();
-        interop = new(jsRuntimeMock.Object);
-    }
+    public ReduxDevToolsServiceMessageHandlerTests() =>
+        interop = new(new DevToolsJsRuntime(), NullLogger<ReservoirDevToolsInterop>.Instance);
 
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
@@ -55,13 +44,6 @@ public sealed class ReduxDevToolsServiceMessageHandlerTests : IAsyncDisposable
         ReservoirDevToolsOptions options
     ) =>
         new(store, interop, Options.Create(options), new(), NullLogger<ReduxDevToolsService>.Instance);
-
-    private void SetupJsModuleForConnection()
-    {
-        jsRuntimeMock.Setup(r => r.InvokeAsync<IJSObjectReference>("import", It.IsAny<object[]>()))
-            .ReturnsAsync(jsModuleMock.Object);
-        jsModuleMock.Setup(m => m.InvokeAsync<bool>("connect", It.IsAny<object[]>())).ReturnsAsync(true);
-    }
 
     private sealed record IncrementAction : IAction;
 
@@ -113,7 +95,6 @@ public sealed class ReduxDevToolsServiceMessageHandlerTests : IAsyncDisposable
             Enablement = ReservoirDevToolsEnablement.Always,
         };
         await using ReduxDevToolsService service = CreateService(store, options);
-        SetupJsModuleForConnection();
         service.Initialize();
         store.Dispatch(new IncrementAction());
         store.Dispatch(new IncrementAction());
@@ -159,7 +140,6 @@ public sealed class ReduxDevToolsServiceMessageHandlerTests : IAsyncDisposable
             Enablement = ReservoirDevToolsEnablement.Always,
         };
         await using ReduxDevToolsService service = CreateService(store, options);
-        SetupJsModuleForConnection();
         service.Initialize();
         store.Dispatch(new IncrementAction());
         Assert.Equal(1, store.GetState<TestFeatureState>().Value);
@@ -198,7 +178,6 @@ public sealed class ReduxDevToolsServiceMessageHandlerTests : IAsyncDisposable
             Enablement = ReservoirDevToolsEnablement.Always,
         };
         await using ReduxDevToolsService service = CreateService(store, options);
-        SetupJsModuleForConnection();
         service.Initialize();
 
         // Act - simulate IMPORT_STATE with multiple computed states
@@ -237,7 +216,6 @@ public sealed class ReduxDevToolsServiceMessageHandlerTests : IAsyncDisposable
             Enablement = ReservoirDevToolsEnablement.Always,
         };
         await using ReduxDevToolsService service = CreateService(store, options);
-        SetupJsModuleForConnection();
         service.Initialize();
         store.Dispatch(new IncrementAction());
         store.Dispatch(new IncrementAction());
@@ -272,7 +250,6 @@ public sealed class ReduxDevToolsServiceMessageHandlerTests : IAsyncDisposable
             Enablement = ReservoirDevToolsEnablement.Always,
         };
         await using ReduxDevToolsService service = CreateService(store, options);
-        SetupJsModuleForConnection();
         service.Initialize();
 
         // Dispatch some actions to change state
@@ -308,7 +285,6 @@ public sealed class ReduxDevToolsServiceMessageHandlerTests : IAsyncDisposable
             Enablement = ReservoirDevToolsEnablement.Always,
         };
         await using ReduxDevToolsService service = CreateService(store, options);
-        SetupJsModuleForConnection();
         service.Initialize();
         store.Dispatch(new IncrementAction());
         Assert.Equal(1, store.GetState<TestFeatureState>().Value);
@@ -340,7 +316,6 @@ public sealed class ReduxDevToolsServiceMessageHandlerTests : IAsyncDisposable
             Enablement = ReservoirDevToolsEnablement.Always,
         };
         await using ReduxDevToolsService service = CreateService(store, options);
-        SetupJsModuleForConnection();
         service.Initialize();
         store.Dispatch(new IncrementAction());
         Assert.Equal(1, store.GetState<TestFeatureState>().Value);
@@ -373,7 +348,6 @@ public sealed class ReduxDevToolsServiceMessageHandlerTests : IAsyncDisposable
             Enablement = ReservoirDevToolsEnablement.Always,
         };
         await using ReduxDevToolsService service = CreateService(store, options);
-        SetupJsModuleForConnection();
         service.Initialize();
         store.Dispatch(new IncrementAction());
         Assert.Equal(1, store.GetState<TestFeatureState>().Value);
@@ -405,7 +379,6 @@ public sealed class ReduxDevToolsServiceMessageHandlerTests : IAsyncDisposable
             Enablement = ReservoirDevToolsEnablement.Always,
         };
         await using ReduxDevToolsService service = CreateService(store, options);
-        SetupJsModuleForConnection();
         service.Initialize();
         store.Dispatch(new IncrementAction());
         store.Dispatch(new IncrementAction());
@@ -438,7 +411,6 @@ public sealed class ReduxDevToolsServiceMessageHandlerTests : IAsyncDisposable
             Enablement = ReservoirDevToolsEnablement.Always,
         };
         await using ReduxDevToolsService service = CreateService(store, options);
-        SetupJsModuleForConnection();
         service.Initialize();
 
         // Initial committed snapshot is at value=0
@@ -473,7 +445,6 @@ public sealed class ReduxDevToolsServiceMessageHandlerTests : IAsyncDisposable
             Enablement = ReservoirDevToolsEnablement.Always,
         };
         await using ReduxDevToolsService service = CreateService(store, options);
-        SetupJsModuleForConnection();
         service.Initialize();
         store.Dispatch(new IncrementAction());
         Assert.Equal(1, store.GetState<TestFeatureState>().Value);

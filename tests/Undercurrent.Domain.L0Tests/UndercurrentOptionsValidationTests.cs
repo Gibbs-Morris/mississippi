@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -16,8 +17,9 @@ namespace MississippiTests.Undercurrent.Domain.L0Tests;
 public sealed class UndercurrentOptionsValidationTests
 {
     /// <summary>Configuration sections bind nested notification settings and preserve other defaults.</summary>
+    /// <returns>A task representing the startup validation test.</returns>
     [Fact]
-    public void ConfigurationBindsNotificationPolicy()
+    public async Task ConfigurationBindsNotificationPolicyAsync()
     {
         IConfiguration configuration = new ConfigurationBuilder().AddInMemoryCollection(
                 new Dictionary<string, string?>
@@ -32,7 +34,8 @@ public sealed class UndercurrentOptionsValidationTests
         ServiceCollection services = new();
         Assert.Same(services, services.AddUndercurrentDomain(configuration.GetSection("Undercurrent")));
         using ServiceProvider provider = services.BuildServiceProvider();
-        provider.GetRequiredService<IStartupValidator>().Validate();
+        await provider.GetRequiredService<IAsyncStartupValidator>()
+            .ValidateAsync(TestContext.Current.CancellationToken);
         UserNotificationsOptions options =
             provider.GetRequiredService<IOptions<UndercurrentOptions>>().Value.Notifications;
         Assert.Equal(3, options.MaxNotifications);
@@ -44,13 +47,15 @@ public sealed class UndercurrentOptionsValidationTests
     }
 
     /// <summary>Explicit capacities use the same validated registration path.</summary>
+    /// <returns>A task representing the startup validation test.</returns>
     [Fact]
-    public void ExplicitCapacitiesConfigureThePolicy()
+    public async Task ExplicitCapacitiesConfigureThePolicyAsync()
     {
         ServiceCollection services = new();
         services.AddUndercurrentDomain(4, 12, TimeSpan.FromHours(12));
         using ServiceProvider provider = services.BuildServiceProvider();
-        provider.GetRequiredService<IStartupValidator>().Validate();
+        await provider.GetRequiredService<IAsyncStartupValidator>()
+            .ValidateAsync(TestContext.Current.CancellationToken);
         UserNotificationsOptions options =
             provider.GetRequiredService<IOptions<UndercurrentOptions>>().Value.Notifications;
         Assert.Equal(4, options.MaxNotifications);
@@ -61,6 +66,7 @@ public sealed class UndercurrentOptionsValidationTests
     /// <summary>Invalid capacities fail before a host can accept aggregate commands.</summary>
     /// <param name="notifications">The configured notification capacity.</param>
     /// <param name="receipts">The configured receipt capacity.</param>
+    /// <returns>A task representing the startup validation test.</returns>
     [Theory]
     [InlineData(0, 10_000)]
     [InlineData(-1, 10_000)]
@@ -69,7 +75,7 @@ public sealed class UndercurrentOptionsValidationTests
     [InlineData(1_000, 1_000)]
     [InlineData(1_000, 0)]
     [InlineData(1_000, 100_001)]
-    public void InvalidCapacitiesFailAtStartup(
+    public async Task InvalidCapacitiesFailAtStartupAsync(
         int notifications,
         int receipts
     )
@@ -77,7 +83,9 @@ public sealed class UndercurrentOptionsValidationTests
         ServiceCollection services = new();
         services.AddUndercurrentDomain(notifications, receipts, TimeSpan.FromDays(7));
         using ServiceProvider provider = services.BuildServiceProvider();
-        Assert.Throws<OptionsValidationException>(() => provider.GetRequiredService<IStartupValidator>().Validate());
+        await Assert.ThrowsAsync<OptionsValidationException>(async () =>
+            await provider.GetRequiredService<IAsyncStartupValidator>()
+                .ValidateAsync(TestContext.Current.CancellationToken));
     }
 
     /// <summary>Nonpositive lifetimes, absent policy, and invalid length budgets are rejected.</summary>
@@ -198,17 +206,20 @@ public sealed class UndercurrentOptionsValidationTests
 
     /// <summary>Nonpositive snapshot capacities fail through real startup validation.</summary>
     /// <param name="bytes">The configured payload capacity.</param>
+    /// <returns>A task representing the startup validation test.</returns>
     [Theory]
     [InlineData(0)]
     [InlineData(-1)]
-    public void InvalidSnapshotCapacityFailsAtStartup(
+    public async Task InvalidSnapshotCapacityFailsAtStartupAsync(
         int bytes
     )
     {
         ServiceCollection services = new();
         services.AddUndercurrentDomain(options => options.Notifications.MaxSnapshotSizeBytes = bytes);
         using ServiceProvider provider = services.BuildServiceProvider();
-        Assert.Throws<OptionsValidationException>(() => provider.GetRequiredService<IStartupValidator>().Validate());
+        await Assert.ThrowsAsync<OptionsValidationException>(async () =>
+            await provider.GetRequiredService<IAsyncStartupValidator>()
+                .ValidateAsync(TestContext.Current.CancellationToken));
     }
 
     /// <summary>Options registration rejects missing configuration callbacks, sections, and collections.</summary>

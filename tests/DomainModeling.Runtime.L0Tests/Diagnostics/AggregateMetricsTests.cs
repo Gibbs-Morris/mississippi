@@ -9,6 +9,7 @@ namespace Mississippi.DomainModeling.Runtime.L0Tests.Diagnostics;
 /// <summary>
 ///     Tests for aggregate command execution metrics.
 /// </summary>
+[Collection("Aggregate metrics")]
 public sealed class AggregateMetricsTests
 {
     private sealed record MetricMeasurement(

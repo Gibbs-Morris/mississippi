@@ -28,6 +28,7 @@ namespace Mississippi.DomainModeling.Runtime.L0Tests;
 /// <summary>
 ///     Tests for saga reminder behavior in <see cref="GenericAggregateGrain{TAggregate}" />.
 /// </summary>
+[Collection("Aggregate metrics")]
 public sealed class GenericAggregateGrainSagaReminderTests
 {
     private const string SagaReminderName = "mississippi.saga.resume";

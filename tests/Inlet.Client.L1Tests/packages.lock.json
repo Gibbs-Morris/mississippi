@@ -1,7 +1,7 @@
 {
   "version": 2,
   "dependencies": {
-    "net10.0": {
+    "net11.0": {
       "coverlet.MTP": {
         "type": "Direct",
         "requested": "[10.1.1, )",
@@ -19,15 +19,15 @@
       },
       "Microsoft.CodeAnalysis.NetAnalyzers": {
         "type": "Direct",
-        "requested": "[10.0.405, )",
-        "resolved": "10.0.405",
-        "contentHash": "MXqR3RL7WeKOYBpwgnDAzkVNwwbHHRF1SzywZrJ2aGCEni6XPD88DqbHoezjg1wPzPpdBEOXcVlClTaKk7FclQ=="
+        "requested": "[11.0.101, )",
+        "resolved": "11.0.101",
+        "contentHash": "xdy2pPM8oPFAgG1pHCcyVHZZeD7Dp84PdTxTxjo92Td6yA4taINRyotPna507F9z8XL0LxJ9WpqS+A2ZK258/g=="
       },
       "Microsoft.Extensions.TimeProvider.Testing": {
         "type": "Direct",
-        "requested": "[10.11.1, )",
-        "resolved": "10.11.1",
-        "contentHash": "+ao8Sj5oSSANi3rM1JN0u/76bTE61Afxb2idMhlLjB84Z/bFArnUQeRrXOqzqaqj8bxqPQQUKXwv3jai+IN+GA=="
+        "requested": "[11.1.0, )",
+        "resolved": "11.1.0",
+        "contentHash": "MkFvvv18k1EvIai6dwQp3n6QblZL5CI1awwbADbB5qqni6uUxyi+xgodfw4MgGfFDkOQzgZbvMYpZ2Q1Wz5IqQ=="
       },
       "Microsoft.NET.Test.Sdk": {
         "type": "Direct",
@@ -98,13 +98,13 @@
       },
       "Microsoft.AspNetCore.Http.Connections.Client": {
         "type": "Transitive",
-        "resolved": "10.0.16",
-        "contentHash": "CQNerrpjshQsGsa+rbmyHx9+X2DdSz5IiMEpm+tkhlY34rjFx8wklo/ebge4R2QxBjPHfjU1kyXUhGtK9xAvug=="
+        "resolved": "11.0.1",
+        "contentHash": "2q/j+99/wqAp6m41sz+VscdoldZZ5TAEBUG6VTFn38yC2bLOhW5Tle9qmNgM2pXuaDGw7OAgcfD4M9Vao7S6Yw=="
       },
       "Microsoft.AspNetCore.SignalR.Client.Core": {
         "type": "Transitive",
-        "resolved": "10.0.16",
-        "contentHash": "t+dgIoG0gDEIvS3ifJ+RkS2Vj2fIDBcyjjtvy38f6IQF1G9wH1MJOAAy8TqQPbqAZNFNzGT1Ki7p2a0ZlZS54g=="
+        "resolved": "11.0.1",
+        "contentHash": "9yyRuyirN0jm9zt84I4k9K6QImS4TFYHWCCQZ7b12NygvaggwGWRbH0WiqPmKvvzF+BC/i2ADcnY0Tjs9V+1kg=="
       },
       "Microsoft.Bcl.AsyncInterfaces": {
         "type": "Transitive",
@@ -128,8 +128,8 @@
       },
       "Microsoft.JSInterop.WebAssembly": {
         "type": "Transitive",
-        "resolved": "10.0.16",
-        "contentHash": "xrW59tFACPK/yNflE/daEoj9wY8cDj+uLhMETkfgn4I48THLY5KPNfQ03WIjt1xlOn3dsKhoCFbVWSHcVYK+Hg=="
+        "resolved": "11.0.1",
+        "contentHash": "lxvG6i8VUWZBA57U4xun4aUm7m+YQnFE+lcebeNxJ5yhetj/PrA0q9X22aivrm17Wc4OVvHj2x8xDXr6AfBGEA=="
       },
       "Microsoft.Orleans.Analyzers": {
         "type": "Transitive",
@@ -366,8 +366,8 @@
       "Mississippi.Inlet.Client": {
         "type": "Project",
         "dependencies": {
-          "Microsoft.AspNetCore.Components.WebAssembly": "[10.0.16, )",
-          "Microsoft.AspNetCore.SignalR.Client": "[10.0.16, )",
+          "Microsoft.AspNetCore.Components.WebAssembly": "[11.0.1, )",
+          "Microsoft.AspNetCore.SignalR.Client": "[11.0.1, )",
           "Mississippi.Inlet.Abstractions": "[1.0.0, )",
           "Mississippi.Inlet.Client.Abstractions": "[1.0.0, )",
           "Mississippi.Inlet.Gateway.Abstractions": "[1.0.0, )",
@@ -391,7 +391,7 @@
       "Mississippi.Reservoir.Client": {
         "type": "Project",
         "dependencies": {
-          "Microsoft.AspNetCore.Components.WebAssembly": "[10.0.16, )",
+          "Microsoft.AspNetCore.Components.WebAssembly": "[11.0.1, )",
           "Mississippi.Reservoir.Abstractions": "[1.0.0, )",
           "Mississippi.Reservoir.Core": "[1.0.0, )"
         }
@@ -404,21 +404,21 @@
       },
       "Microsoft.AspNetCore.Components.WebAssembly": {
         "type": "CentralTransitive",
-        "requested": "[10.0.16, )",
-        "resolved": "10.0.16",
-        "contentHash": "2SnvLKQBKbFTwkA4vSqlVhrpeFkn9JnrHG7JSQ6o8hGgYtC74rXGaMn/YRM4cTRj217fON6lvX83GuPIUjhwsQ==",
+        "requested": "[11.0.1, )",
+        "resolved": "11.0.1",
+        "contentHash": "OYvS7GNmeA15VXaXxivSLBN7wyRkScwcTycVRiwYnzbS+3ddFtqTj6F2916JcBr0H99uBvqfhmAx7+N2kpJPLw==",
         "dependencies": {
-          "Microsoft.JSInterop.WebAssembly": "10.0.16"
+          "Microsoft.JSInterop.WebAssembly": "11.0.1"
         }
       },
       "Microsoft.AspNetCore.SignalR.Client": {
         "type": "CentralTransitive",
-        "requested": "[10.0.16, )",
-        "resolved": "10.0.16",
-        "contentHash": "YQatgzHpo7GpaGcRSL3uSLJahf09qVuYN3JZ+GuTWLcDxiqjeObM6Z9WH2qqSdr8qGS1ryEr8GsjA9AzSjtXxQ==",
+        "requested": "[11.0.1, )",
+        "resolved": "11.0.1",
+        "contentHash": "bLu97fW66E8IFmSliuOB8vxlkvP9J71gC1PohgITDJB9cu3BdFKA6vd7CAHisnAquHs9tja+6F2c6wLcZK4UxA==",
         "dependencies": {
-          "Microsoft.AspNetCore.Http.Connections.Client": "10.0.16",
-          "Microsoft.AspNetCore.SignalR.Client.Core": "10.0.16"
+          "Microsoft.AspNetCore.Http.Connections.Client": "11.0.1",
+          "Microsoft.AspNetCore.SignalR.Client.Core": "11.0.1"
         }
       },
       "Microsoft.CodeAnalysis.Common": {

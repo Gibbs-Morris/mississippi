@@ -1,3 +1,5 @@
+using System;
+
 using Microsoft.Extensions.Logging;
 
 
@@ -20,6 +22,16 @@ internal static partial class DevToolsLoggerExtensions
                   "Ensure the Redux DevTools browser extension is installed and the page is open in a supported browser.")]
     public static partial void DevToolsConnectionFailed(
         this ILogger logger
+    );
+
+    [LoggerMessage(
+        EventId = 6,
+        Level = LogLevel.Debug,
+        Message = "Browser disconnected during Redux DevTools operation {Identifier}.")]
+    public static partial void DevToolsDisconnected(
+        this ILogger logger,
+        Exception exception,
+        string identifier
     );
 
     [LoggerMessage(

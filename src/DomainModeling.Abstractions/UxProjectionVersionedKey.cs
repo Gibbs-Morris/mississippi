@@ -86,7 +86,7 @@ public readonly record struct UxProjectionVersionedKey
         ArgumentNullException.ThrowIfNull(value);
 
         // Find the last separator which delimits the version
-        int lastSeparator = value.LastIndexOf(Separator);
+        int lastSeparator = value.LastIndexOf(Separator, StringComparison.Ordinal);
         if (lastSeparator < 0)
         {
             throw new FormatException(

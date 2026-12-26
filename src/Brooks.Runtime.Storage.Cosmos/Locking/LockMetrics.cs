@@ -1,3 +1,4 @@
+using System;
 using System.Diagnostics;
 using System.Diagnostics.Metrics;
 
@@ -126,7 +127,7 @@ internal static class LockMetrics
     {
         // Lock keys are typically brook keys like "MYAPP|CHAT|CONVERSATION|demo-conversation"
         // Extract just the brook name portion for cardinality control
-        int lastPipeIndex = lockKey.LastIndexOf('|');
+        int lastPipeIndex = lockKey.LastIndexOf('|', StringComparison.Ordinal);
         return lastPipeIndex > 0 ? lockKey[..lastPipeIndex] : lockKey;
     }
 }

@@ -2,6 +2,7 @@ using System;
 using System.Threading.Tasks;
 
 using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.Logging;
 using Microsoft.JSInterop;
 
 using Mississippi.Inlet.Client.Abstractions;
@@ -35,6 +36,9 @@ public sealed partial class MainLayout
 
     [Inject]
     private IJSRuntime JSRuntime { get; set; } = default!;
+
+    [Inject]
+    private ILoggerFactory LoggerFactory { get; init; } = default!;
 
     /// <summary>
     ///     Gets or sets the inlet store for dispatching actions.
@@ -70,11 +74,18 @@ public sealed partial class MainLayout
     {
         if (firstRender || (appliedDocumentTheme != ThemeMode))
         {
-            await JSRuntime.InvokeVoidAsync(
-                "document.documentElement.setAttribute",
-                "data-rf-theme",
-                GetThemeName(ThemeMode));
-            appliedDocumentTheme = ThemeMode;
+            try
+            {
+                await JSRuntime.InvokeVoidAsync(
+                    "document.documentElement.setAttribute",
+                    "data-rf-theme",
+                    GetThemeName(ThemeMode));
+                appliedDocumentTheme = ThemeMode;
+            }
+            catch (JSDisconnectedException ex)
+            {
+                LoggerFactory.CreateLogger<MainLayout>().DocumentThemeDisconnected(ex);
+            }
         }
     }
 

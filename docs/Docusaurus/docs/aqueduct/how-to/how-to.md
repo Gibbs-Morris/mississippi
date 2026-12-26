@@ -130,7 +130,7 @@ path](../getting-started/getting-started.md):
 ```powershell
 Set-Location (git rev-parse --show-toplevel)
 dotnet --version
-dotnet new console --framework net10.0 --output .scratchpad/aqueduct-provider-resolution --name AqueductProviderResolution
+dotnet new console --framework net11.0 --output .scratchpad/aqueduct-provider-resolution --name AqueductProviderResolution
 dotnet add .scratchpad/aqueduct-provider-resolution/AqueductProviderResolution.csproj reference src/Sdk.Runtime/Sdk.Runtime.csproj
 ```
 

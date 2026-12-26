@@ -1,6 +1,7 @@
 using System;
 using System.Threading.Tasks;
 
+using Microsoft.Extensions.Logging;
 using Microsoft.JSInterop;
 
 
@@ -17,15 +18,21 @@ internal sealed class ReservoirDevToolsInterop : IAsyncDisposable
     ///     Initializes a new instance of the <see cref="ReservoirDevToolsInterop" /> class.
     /// </summary>
     /// <param name="jsRuntime">The JavaScript runtime.</param>
+    /// <param name="logger">The logger for browser disconnections.</param>
     public ReservoirDevToolsInterop(
-        IJSRuntime jsRuntime
+        IJSRuntime jsRuntime,
+        ILogger<ReservoirDevToolsInterop> logger
     )
     {
         ArgumentNullException.ThrowIfNull(jsRuntime);
+        ArgumentNullException.ThrowIfNull(logger);
         JsRuntime = jsRuntime;
+        Logger = logger;
     }
 
     private IJSRuntime JsRuntime { get; }
+
+    private ILogger<ReservoirDevToolsInterop> Logger { get; }
 
     /// <summary>
     ///     Connects to the Redux DevTools extension.
@@ -40,23 +47,29 @@ internal sealed class ReservoirDevToolsInterop : IAsyncDisposable
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(dotNetRef);
-        IJSObjectReference jsModule = await GetModuleAsync();
-        return await jsModule.InvokeAsync<bool>("connect", options, dotNetRef);
+        try
+        {
+            if (module is null)
+            {
+                string assemblyName = typeof(ReservoirDevToolsInterop).Assembly.GetName().Name ?? "Reservoir.Client";
+                string modulePath = $"./_content/{assemblyName}/mississippi.reservoir.devtools.js";
+                module = await JsRuntime.InvokeAsync<IJSObjectReference>("import", modulePath);
+            }
+
+            return await module.InvokeAsync<bool>("connect", options, dotNetRef);
+        }
+        catch (JSDisconnectedException ex)
+        {
+            Logger.DevToolsDisconnected(ex, module is null ? "import" : "connect");
+            return false;
+        }
     }
 
     /// <summary>
     ///     Disconnects from the Redux DevTools extension.
     /// </summary>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    public async ValueTask DisconnectAsync()
-    {
-        if (module is null)
-        {
-            return;
-        }
-
-        await module.InvokeVoidAsync("disconnect");
-    }
+    /// <returns>True if the module received the call.</returns>
+    public ValueTask<bool> DisconnectAsync() => InvokeModuleAsync("disconnect");
 
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
@@ -72,40 +85,43 @@ internal sealed class ReservoirDevToolsInterop : IAsyncDisposable
     ///     Initializes the DevTools state.
     /// </summary>
     /// <param name="state">The initial state.</param>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    public async ValueTask InitAsync(
+    /// <returns>True if the module received the call.</returns>
+    public ValueTask<bool> InitAsync(
         object state
-    )
-    {
-        IJSObjectReference jsModule = await GetModuleAsync();
-        await jsModule.InvokeVoidAsync("init", state);
-    }
+    ) =>
+        InvokeModuleAsync("init", state);
 
     /// <summary>
     ///     Sends an action and state update to DevTools.
     /// </summary>
     /// <param name="action">The action payload.</param>
     /// <param name="state">The updated state.</param>
-    /// <returns>A task representing the asynchronous operation.</returns>
-    public async ValueTask SendAsync(
+    /// <returns>True if the module received the call.</returns>
+    public ValueTask<bool> SendAsync(
         object action,
         object state
+    ) =>
+        InvokeModuleAsync("send", action, state);
+
+    private async ValueTask<bool> InvokeModuleAsync(
+        string identifier,
+        params object[] arguments
     )
     {
-        IJSObjectReference jsModule = await GetModuleAsync();
-        await jsModule.InvokeVoidAsync("send", action, state);
-    }
-
-    private async ValueTask<IJSObjectReference> GetModuleAsync()
-    {
-        if (module is not null)
+        if (module is null)
         {
-            return module;
+            return false;
         }
 
-        string assemblyName = typeof(ReservoirDevToolsInterop).Assembly.GetName().Name ?? "Reservoir.Client";
-        string modulePath = $"./_content/{assemblyName}/mississippi.reservoir.devtools.js";
-        module = await JsRuntime.InvokeAsync<IJSObjectReference>("import", modulePath);
-        return module;
+        try
+        {
+            await module.InvokeVoidAsync(identifier, arguments);
+            return true;
+        }
+        catch (JSDisconnectedException ex)
+        {
+            Logger.DevToolsDisconnected(ex, identifier);
+            return false;
+        }
     }
 }

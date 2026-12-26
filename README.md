@@ -42,7 +42,7 @@ Mississippi is a .NET framework designed to streamline distributed application d
 
 ## Technology Stack
 
-- **.NET 10.0** - Latest .NET runtime with C# 14.0
+- **.NET 11.0** with C# 14.0
 - **Microsoft Orleans** - Framework for building distributed applications
 - **Azure Cosmos DB** - Cloud-native NoSQL database integration
 
@@ -59,7 +59,7 @@ Mississippi is a .NET framework designed to streamline distributed application d
 ### Prerequisites
 
 - Install .NET SDK 11.0.101 exactly, as pinned by [global.json](global.json). Run `dotnet --version` from the checkout and confirm it prints `11.0.101`. [Microsoft .NET 11 downloads](https://dotnet.microsoft.com/en-us/download/dotnet/11.0)
-- Install the .NET 10 Runtime and ASP.NET Core 10 Runtime alongside the SDK to run the current applications and tests. Verify both appear in `dotnet --list-runtimes`. [Microsoft .NET 10 downloads](https://dotnet.microsoft.com/en-us/download/dotnet/10.0)
+- The SDK includes the .NET 11 and ASP.NET Core 11 runtimes for the applications and tests. Verify both appear in `dotnet --list-runtimes`.
 - PowerShell 7.0 or later (for build scripts)
 - Aspire CLI for direct AppHost workflows (`dotnet tool install -g Aspire.Cli`). The AppHosts use the CLI bundle; `dotnet run` can fall back to the SDK-paired CLI through DNX when `aspire` is not on `PATH`.
 - JetBrains Rider or other compatible IDE

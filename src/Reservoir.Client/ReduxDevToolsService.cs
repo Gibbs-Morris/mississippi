@@ -333,29 +333,32 @@ internal sealed class ReduxDevToolsService : IAsyncDisposable
 
     private async Task<bool> EnsureConnectedAsync()
     {
-        if (!IsEnabled())
+        if (!IsEnabled() || storeEventsSubscription is not { } subscription)
         {
             return false;
-        }
-
-        if (devToolsConnected)
-        {
-            return true;
         }
 
         await devToolsLock.WaitAsync();
         try
         {
+            if (!ReferenceEquals(subscription, storeEventsSubscription))
+            {
+                return false;
+            }
+
+            if (devToolsConnected)
+            {
+                return true;
+            }
+
             dotNetRef ??= DotNetObjectReference.Create(this);
             bool connected = await Interop.ConnectAsync(BuildOptionsPayload(), dotNetRef);
-            devToolsConnected = connected;
-            if (!connected)
+            if (!connected || !await InitializeStateAsync(subscription))
             {
                 Logger.DevToolsConnectionFailed();
                 return false;
             }
 
-            await Interop.InitAsync(CreateStatePayload(Store.GetStateSnapshot()));
             Logger.DevToolsConnected();
 
             // Note: committedSnapshot is NOT updated here - it was set in constructor
@@ -473,14 +476,28 @@ internal sealed class ReduxDevToolsService : IAsyncDisposable
         }
     }
 
-    private async Task InitDevToolsAsync()
+    private Task InitDevToolsAsync() =>
+        devToolsConnected && storeEventsSubscription is { } subscription
+            ? InitializeStateAsync(subscription)
+            : Task.CompletedTask;
+
+    private async Task<bool> InitializeStateAsync(
+        IDisposable subscription
+    )
     {
-        if (!devToolsConnected)
+        if (!ReferenceEquals(subscription, storeEventsSubscription))
         {
-            return;
+            return false;
         }
 
-        await Interop.InitAsync(CreateStatePayload(Store.GetStateSnapshot()));
+        bool initialized = await Interop.InitAsync(CreateStatePayload(Store.GetStateSnapshot()));
+        if (!ReferenceEquals(subscription, storeEventsSubscription))
+        {
+            return false;
+        }
+
+        devToolsConnected = initialized;
+        return initialized;
     }
 
     private bool IsEnabled()

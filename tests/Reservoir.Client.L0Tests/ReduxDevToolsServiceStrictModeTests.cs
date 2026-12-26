@@ -3,14 +3,11 @@ using System.Threading.Tasks;
 
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
-using Microsoft.JSInterop;
 
 using Mississippi.Reservoir.Abstractions;
 using Mississippi.Reservoir.Abstractions.Actions;
 using Mississippi.Reservoir.Abstractions.State;
 using Mississippi.Reservoir.Core;
-
-using Moq;
 
 
 namespace Mississippi.Reservoir.Client.L0Tests;
@@ -22,19 +19,11 @@ public sealed class ReduxDevToolsServiceStrictModeTests : IAsyncDisposable
 {
     private readonly ReservoirDevToolsInterop interop;
 
-    private readonly Mock<IJSObjectReference> jsModuleMock;
-
-    private readonly Mock<IJSRuntime> jsRuntimeMock;
-
     /// <summary>
     ///     Initializes a new instance of the <see cref="ReduxDevToolsServiceStrictModeTests" /> class.
     /// </summary>
-    public ReduxDevToolsServiceStrictModeTests()
-    {
-        jsRuntimeMock = new();
-        jsModuleMock = new();
-        interop = new(jsRuntimeMock.Object);
-    }
+    public ReduxDevToolsServiceStrictModeTests() =>
+        interop = new(new DevToolsJsRuntime(), NullLogger<ReservoirDevToolsInterop>.Instance);
 
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
@@ -55,13 +44,6 @@ public sealed class ReduxDevToolsServiceStrictModeTests : IAsyncDisposable
         ReservoirDevToolsOptions options
     ) =>
         new(store, interop, Options.Create(options), new(), NullLogger<ReduxDevToolsService>.Instance);
-
-    private void SetupJsModuleForConnection()
-    {
-        jsRuntimeMock.Setup(r => r.InvokeAsync<IJSObjectReference>("import", It.IsAny<object[]>()))
-            .ReturnsAsync(jsModuleMock.Object);
-        jsModuleMock.Setup(m => m.InvokeAsync<bool>("connect", It.IsAny<object[]>())).ReturnsAsync(true);
-    }
 
     private sealed record IncrementAction : IAction;
 
@@ -141,7 +123,6 @@ public sealed class ReduxDevToolsServiceStrictModeTests : IAsyncDisposable
             IsStrictStateRehydrationEnabled = false, // Non-strict mode
         };
         await using ReduxDevToolsService service = CreateService(store, options);
-        SetupJsModuleForConnection();
         service.Initialize();
         store.Dispatch(new IncrementAction());
 
@@ -180,7 +161,6 @@ public sealed class ReduxDevToolsServiceStrictModeTests : IAsyncDisposable
             IsStrictStateRehydrationEnabled = false,
         };
         await using ReduxDevToolsService service = CreateService(store, options);
-        SetupJsModuleForConnection();
         service.Initialize();
         store.Dispatch(new IncrementAction());
 
@@ -219,7 +199,6 @@ public sealed class ReduxDevToolsServiceStrictModeTests : IAsyncDisposable
             IsStrictStateRehydrationEnabled = true,
         };
         await using ReduxDevToolsService service = CreateService(store, options);
-        SetupJsModuleForConnection();
         service.Initialize();
         store.Dispatch(new IncrementAction());
 
@@ -266,7 +245,6 @@ public sealed class ReduxDevToolsServiceStrictModeTests : IAsyncDisposable
             IsStrictStateRehydrationEnabled = true,
         };
         await using ReduxDevToolsService service = CreateService(store, options);
-        SetupJsModuleForConnection();
         service.Initialize();
         store.Dispatch(new IncrementAction());
 
@@ -299,7 +277,6 @@ public sealed class ReduxDevToolsServiceStrictModeTests : IAsyncDisposable
             IsStrictStateRehydrationEnabled = true,
         };
         await using ReduxDevToolsService service = CreateService(store, options);
-        SetupJsModuleForConnection();
         service.Initialize();
         store.Dispatch(new IncrementAction());
         Assert.Equal(1, store.GetState<TestFeatureState>().Value);
@@ -333,7 +310,6 @@ public sealed class ReduxDevToolsServiceStrictModeTests : IAsyncDisposable
             IsStrictStateRehydrationEnabled = true,
         };
         await using ReduxDevToolsService service = CreateService(store, options);
-        SetupJsModuleForConnection();
         service.Initialize();
         store.Dispatch(new IncrementAction());
         Assert.Equal(1, store.GetState<TestFeatureState>().Value);
@@ -372,7 +348,6 @@ public sealed class ReduxDevToolsServiceStrictModeTests : IAsyncDisposable
             IsStrictStateRehydrationEnabled = true,
         };
         await using ReduxDevToolsService service = CreateService(store, options);
-        SetupJsModuleForConnection();
         service.Initialize();
         store.Dispatch(new IncrementAction());
         Assert.Equal(1, store.GetState<TestFeatureState>().Value);
