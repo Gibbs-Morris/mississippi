@@ -212,8 +212,8 @@ public sealed class InletSignalRSubscriptionTests : IAsyncDisposable
     ///     Waits for a loaded or error action with a watchdog for stalled effects.
     /// </summary>
     /// <returns>The next effect result observed by the store middleware.</returns>
-    private async Task<IAction> ReadResultAsync() =>
-        await results.Reader.ReadAsync(TestContext.Current.CancellationToken)
+    private Task<IAction> ReadResultAsync() =>
+        results.Reader.ReadAsync(TestContext.Current.CancellationToken)
             .AsTask()
             .WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
 
@@ -221,8 +221,8 @@ public sealed class InletSignalRSubscriptionTests : IAsyncDisposable
     ///     Waits for the next hub invocation without relying on continuation scheduling.
     /// </summary>
     /// <returns>The controlled response for the next subscription request.</returns>
-    private async Task<TaskCompletionSource<object?>> ReadSubscriptionRequestAsync() =>
-        await subscriptionRequests.Reader.ReadAsync(TestContext.Current.CancellationToken)
+    private Task<TaskCompletionSource<object?>> ReadSubscriptionRequestAsync() =>
+        subscriptionRequests.Reader.ReadAsync(TestContext.Current.CancellationToken)
             .AsTask()
             .WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
 

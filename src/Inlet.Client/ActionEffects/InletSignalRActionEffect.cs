@@ -394,7 +394,7 @@ internal sealed class InletSignalRActionEffect
             result.Version);
     }
 
-    private async Task HandleUnsubscribeAsync(
+    private Task HandleUnsubscribeAsync(
         Type projectionType,
         string entityId,
         CancellationToken cancellationToken
@@ -416,7 +416,7 @@ internal sealed class InletSignalRActionEffect
 
         if (!isActiveSubscriptionRemoved)
         {
-            return;
+            return Task.CompletedTask;
         }
 
         // Look up the projection path from the DTO registry
@@ -424,10 +424,10 @@ internal sealed class InletSignalRActionEffect
         if (path is null)
         {
             // No path registered - cannot unsubscribe properly, but subscription is removed locally
-            return;
+            return Task.CompletedTask;
         }
 
-        await UnsubscribeFromHubAsync(subscriptionId!, path, entityId, cancellationToken);
+        return UnsubscribeFromHubAsync(subscriptionId!, path, entityId, cancellationToken);
     }
 
     /// <summary>

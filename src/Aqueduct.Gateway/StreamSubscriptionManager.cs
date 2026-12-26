@@ -134,7 +134,7 @@ internal sealed class StreamSubscriptionManager
     }
 
     /// <inheritdoc />
-    public async Task PublishToAllAsync(
+    public Task PublishToAllAsync(
         AllMessage message
     )
     {
@@ -144,6 +144,6 @@ internal sealed class StreamSubscriptionManager
             throw new InvalidOperationException("Stream not initialized. Call EnsureInitializedAsync first.");
         }
 
-        await allStream.OnNextAsync(message).ConfigureAwait(false);
+        return allStream.OnNextAsync(message);
     }
 }

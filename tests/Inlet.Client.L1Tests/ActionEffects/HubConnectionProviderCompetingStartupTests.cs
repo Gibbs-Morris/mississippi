@@ -53,7 +53,7 @@ public sealed class HubConnectionProviderCompetingStartupTests
         using CancellationTokenSource cancellation =
             CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         Task starting = provider.EnsureConnectedAsync(cancellation.Token);
-        await server.FirstNegotiation.WaitAsync(timeout, TestContext.Current.CancellationToken);
+        await server.WaitForFirstNegotiationAsync(timeout, TestContext.Current.CancellationToken);
         Assert.Equal(HubConnectionState.Connecting, provider.Connection.State);
         if (cancelWhileConnecting)
         {

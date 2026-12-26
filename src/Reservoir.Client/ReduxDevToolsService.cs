@@ -194,27 +194,27 @@ internal sealed class ReduxDevToolsService : IAsyncDisposable
     /// <param name="messageJson">The JSON message from DevTools.</param>
     /// <returns>A task representing the asynchronous operation.</returns>
     [JSInvokable]
-    public async Task OnDevToolsMessageAsync(
+    public Task OnDevToolsMessageAsync(
         string messageJson
     )
     {
         if (!isInitialized)
         {
-            return;
+            return Task.CompletedTask;
         }
 
         if (string.IsNullOrWhiteSpace(messageJson))
         {
-            return;
+            return Task.CompletedTask;
         }
 
         ReservoirDevToolsMessage? message = DeserializeMessage(messageJson);
         if (message is null)
         {
-            return;
+            return Task.CompletedTask;
         }
 
-        await HandleDevToolsMessageAsync(message);
+        return HandleDevToolsMessageAsync(message);
     }
 
     /// <summary>

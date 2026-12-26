@@ -41,7 +41,7 @@ public sealed class AsyncEnumerableMapperCancellationTests
             Task pendingMove = ConsumeAsync(source, cancellation.Token);
             try
             {
-                await source.Started.WaitAsync(TestContext.Current.CancellationToken);
+                await source.WaitForStartAsync(TestContext.Current.CancellationToken);
                 await cancellation.CancelAsync();
                 Assert.Equal(cancellation.Token, source.EnumerationToken);
                 await pendingMove;
@@ -87,7 +87,7 @@ public sealed class AsyncEnumerableMapperCancellationTests
         Task<bool> pendingMove = enumerator.MoveNextAsync().AsTask();
         try
         {
-            await source.Started.WaitAsync(TestContext.Current.CancellationToken);
+            await source.WaitForStartAsync(TestContext.Current.CancellationToken);
             Assert.True(source.IsEnumeratorCreated);
         }
         finally
@@ -117,7 +117,7 @@ public sealed class AsyncEnumerableMapperCancellationTests
             Task pendingMove = ConsumeAsync(mapper.Map(source), cancellation.Token);
             try
             {
-                await source.Started.WaitAsync(TestContext.Current.CancellationToken);
+                await source.WaitForStartAsync(TestContext.Current.CancellationToken);
                 await cancellation.CancelAsync();
                 Assert.Equal(cancellation.Token, source.EnumerationToken);
                 await pendingMove;

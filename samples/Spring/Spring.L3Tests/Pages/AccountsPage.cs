@@ -24,8 +24,8 @@ public sealed class AccountsPage
     ///     Navigates to the operations page via the link.
     /// </summary>
     /// <returns>A task representing the navigation.</returns>
-    public async Task ClickGoToOperationsAsync() =>
-        await page.GetByRole(
+    public Task ClickGoToOperationsAsync() =>
+        page.GetByRole(
                 AriaRole.Link,
                 new()
                 {
@@ -37,8 +37,8 @@ public sealed class AccountsPage
     ///     Clicks the Initialize Demo Accounts button.
     /// </summary>
     /// <returns>A task representing the async operation.</returns>
-    public async Task ClickInitializeDemoAccountsAsync() =>
-        await page.GetByRole(
+    public Task ClickInitializeDemoAccountsAsync() =>
+        page.GetByRole(
                 AriaRole.Button,
                 new()
                 {
@@ -70,11 +70,11 @@ public sealed class AccountsPage
     /// <param name="expectedStatus">The expected connection status text (e.g., "Connected").</param>
     /// <param name="timeout">Optional timeout in milliseconds.</param>
     /// <returns>A task representing the wait operation.</returns>
-    public async Task WaitForConnectionStatusAsync(
+    public Task WaitForConnectionStatusAsync(
         string expectedStatus,
         float? timeout = null
     ) =>
-        await page.GetByRole(
+        page.GetByRole(
                 AriaRole.Button,
                 new()
                 {
@@ -98,10 +98,10 @@ public sealed class AccountsPage
     /// </summary>
     /// <param name="timeout">Optional timeout in milliseconds.</param>
     /// <returns>A task representing the wait operation.</returns>
-    public async Task WaitForDemoAccountsInitializedAsync(
+    public Task WaitForDemoAccountsInitializedAsync(
         float? timeout = null
     ) =>
-        await page.GetByRole(
+        page.GetByRole(
                 AriaRole.Link,
                 new()
                 {

@@ -60,7 +60,7 @@ internal sealed class BrookStorageProvider : IBrookStorageProvider
     /// <param name="expectedVersion">The expected version for optimistic concurrency control.</param>
     /// <param name="cancellationToken">A cancellation token to cancel the operation.</param>
     /// <returns>The position after successfully appending all events.</returns>
-    public async Task<BrookPosition> AppendEventsAsync(
+    public Task<BrookPosition> AppendEventsAsync(
         BrookKey brookId,
         IReadOnlyList<BrookEvent> events,
         BrookPosition? expectedVersion = null,
@@ -72,7 +72,7 @@ internal sealed class BrookStorageProvider : IBrookStorageProvider
             throw new ArgumentException("Events collection cannot be null or empty", nameof(events));
         }
 
-        return await EventWriter.AppendEventsAsync(brookId, events, expectedVersion, cancellationToken);
+        return EventWriter.AppendEventsAsync(brookId, events, expectedVersion, cancellationToken);
     }
 
     /// <summary>
@@ -81,11 +81,11 @@ internal sealed class BrookStorageProvider : IBrookStorageProvider
     /// <param name="brookId">The brook identifier specifying the target brook.</param>
     /// <param name="cancellationToken">A cancellation token to cancel the operation.</param>
     /// <returns>The current cursor position of the brook.</returns>
-    public async Task<BrookPosition> ReadCursorPositionAsync(
+    public Task<BrookPosition> ReadCursorPositionAsync(
         BrookKey brookId,
         CancellationToken cancellationToken = default
     ) =>
-        await RecoveryService.GetOrRecoverCursorPositionAsync(brookId, cancellationToken);
+        RecoveryService.GetOrRecoverCursorPositionAsync(brookId, cancellationToken);
 
     /// <summary>
     ///     Reads events from the specified brook range asynchronously.

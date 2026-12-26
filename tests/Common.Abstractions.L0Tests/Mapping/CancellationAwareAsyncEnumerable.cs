@@ -32,11 +32,6 @@ internal sealed class CancellationAwareAsyncEnumerable
     /// </summary>
     public bool IsEnumeratorCreated { get; private set; }
 
-    /// <summary>
-    ///     Gets the signal that a source move has started.
-    /// </summary>
-    public Task Started => StartedCompletion.Task;
-
     private TaskCompletionSource<bool> MoveCompletion { get; } =
         new(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -73,4 +68,14 @@ internal sealed class CancellationAwareAsyncEnumerable
     ///     Releases a pending move when an assertion fails before cancellation reaches the source.
     /// </summary>
     public void Release() => MoveCompletion.TrySetResult(false);
+
+    /// <summary>
+    ///     Waits for the first source move.
+    /// </summary>
+    /// <param name="cancellationToken">The token that cancels the wait.</param>
+    /// <returns>A task that completes when the source move starts.</returns>
+    public Task WaitForStartAsync(
+        CancellationToken cancellationToken
+    ) =>
+        StartedCompletion.Task.WaitAsync(cancellationToken);
 }

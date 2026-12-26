@@ -59,7 +59,7 @@ public sealed class AutoProjectionFetcher : IProjectionFetcher
     private string RoutePrefix { get; }
 
     /// <inheritdoc />
-    public async Task<ProjectionFetchResult?> FetchAsync(
+    public Task<ProjectionFetchResult?> FetchAsync(
         Type projectionType,
         string entityId,
         CancellationToken cancellationToken
@@ -72,16 +72,16 @@ public sealed class AutoProjectionFetcher : IProjectionFetcher
         if (!Registry.TryGetPath(projectionType, out string? path) || path is null)
         {
             // Type not registered - unsupported projection
-            return null;
+            return Task.FromResult<ProjectionFetchResult?>(null);
         }
 
         // Construct the endpoint URL for latest version
         string url = $"{RoutePrefix}/{path}/{Uri.EscapeDataString(entityId)}";
-        return await FetchFromUrlAsync(projectionType, url, cancellationToken);
+        return FetchFromUrlAsync(projectionType, url, cancellationToken);
     }
 
     /// <inheritdoc />
-    public async Task<ProjectionFetchResult?> FetchAtVersionAsync(
+    public Task<ProjectionFetchResult?> FetchAtVersionAsync(
         Type projectionType,
         string entityId,
         long version,
@@ -95,13 +95,13 @@ public sealed class AutoProjectionFetcher : IProjectionFetcher
         if (!Registry.TryGetPath(projectionType, out string? path) || path is null)
         {
             // Type not registered - unsupported projection
-            return null;
+            return Task.FromResult<ProjectionFetchResult?>(null);
         }
 
         // Construct the endpoint URL for specific version
         // Pattern: {RoutePrefix}/{path}/{entityId}/at/{version}
         string url = $"{RoutePrefix}/{path}/{Uri.EscapeDataString(entityId)}/at/{version}";
-        return await FetchFromUrlAsync(projectionType, url, cancellationToken, version);
+        return FetchFromUrlAsync(projectionType, url, cancellationToken, version);
     }
 
     /// <summary>

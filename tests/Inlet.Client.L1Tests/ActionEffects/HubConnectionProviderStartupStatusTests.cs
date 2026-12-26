@@ -76,7 +76,7 @@ public sealed class HubConnectionProviderStartupStatusTests
         using CancellationTokenSource cancellation =
             CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         Task starting = provider.EnsureConnectedAsync(cancellation.Token);
-        await server.FirstNegotiation.WaitAsync(Timeout, TestContext.Current.CancellationToken);
+        await server.WaitForFirstNegotiationAsync(Timeout, TestContext.Current.CancellationToken);
         Assert.Equal(HubConnectionState.Connecting, provider.Connection.State);
         Assert.Equal(SignalRConnectionStatus.Connecting, Reduce(actions.ToArray()).Status);
         timeProvider.Advance(TimeSpan.FromMinutes(2));
@@ -122,7 +122,7 @@ public sealed class HubConnectionProviderStartupStatusTests
             return Task.CompletedTask;
         });
         Task starting = provider.EnsureConnectedAsync(TestContext.Current.CancellationToken);
-        await server.FirstNegotiation.WaitAsync(Timeout, TestContext.Current.CancellationToken);
+        await server.WaitForFirstNegotiationAsync(Timeout, TestContext.Current.CancellationToken);
         Assert.Equal(HubConnectionState.Connecting, provider.Connection.State);
         Assert.Equal(SignalRConnectionStatus.Connecting, Reduce(actions.ToArray()).Status);
         timeProvider.Advance(TimeSpan.FromMinutes(1));
@@ -159,7 +159,7 @@ public sealed class HubConnectionProviderStartupStatusTests
         FakeTimeProvider timeProvider = new(Timestamp);
         await using HubConnectionProvider provider = CreateProvider(server, actions, timeProvider);
         Task starting = provider.EnsureConnectedAsync(TestContext.Current.CancellationToken);
-        await server.FirstNegotiation.WaitAsync(Timeout, TestContext.Current.CancellationToken);
+        await server.WaitForFirstNegotiationAsync(Timeout, TestContext.Current.CancellationToken);
         server.CompleteFirstNegotiation(401);
         await Assert.ThrowsAsync<HttpRequestException>(() => starting.WaitAsync(
             Timeout,
@@ -196,7 +196,7 @@ public sealed class HubConnectionProviderStartupStatusTests
         FakeTimeProvider timeProvider = new(Timestamp);
         await using HubConnectionProvider provider = CreateProvider(server, actions, timeProvider);
         Task starting = provider.EnsureConnectedAsync(TestContext.Current.CancellationToken);
-        await server.FirstNegotiation.WaitAsync(Timeout, TestContext.Current.CancellationToken);
+        await server.WaitForFirstNegotiationAsync(Timeout, TestContext.Current.CancellationToken);
         Assert.Equal(SignalRConnectionStatus.Connecting, Reduce(actions.ToArray()).Status);
         timeProvider.Advance(TimeSpan.FromMinutes(3));
         server.CompleteFirstNegotiation(200);

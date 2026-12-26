@@ -215,16 +215,6 @@ internal sealed class HubConnectionProvider : IHubConnectionProvider
     ) =>
         Connection.On(methodName, handler);
 
-    /// <summary>
-    ///     Captures a synchronous startup failure in the returned task.
-    /// </summary>
-    /// <param name="cancellationToken">The caller's startup cancellation token.</param>
-    /// <returns>A task representing transport startup.</returns>
-    private async Task BeginConnectionAsync(
-        CancellationToken cancellationToken
-    ) =>
-        await ConnectionStarter(cancellationToken);
-
     private void HandleStartupFailure(
         Exception exception,
         long started,
@@ -334,10 +324,12 @@ internal sealed class HubConnectionProvider : IHubConnectionProvider
         CancellationToken cancellationToken
     )
     {
+        // Capture transport failures in a task while keeping dispatch failures outside startup recovery.
+        Func<Task> beginConnection = async () => await ConnectionStarter(cancellationToken);
         Task starting = await RunStateTransitionAsync(() =>
         {
             Store.Dispatch(new SignalRConnectingAction());
-            return BeginConnectionAsync(cancellationToken);
+            return beginConnection();
         });
         try
         {
@@ -362,7 +354,7 @@ internal sealed class HubConnectionProvider : IHubConnectionProvider
         Store.Dispatch(new SignalRConnectedAction(Connection.ConnectionId, TimeProvider.GetUtcNow()));
     }
 
-    private async Task WaitForReconnectionAsync(
+    private Task WaitForReconnectionAsync(
         CancellationToken cancellationToken
     )
     {
@@ -372,7 +364,7 @@ internal sealed class HubConnectionProvider : IHubConnectionProvider
             ObjectDisposedException.ThrowIf(disposed, this);
             if (IsConnected)
             {
-                return;
+                return Task.CompletedTask;
             }
 
             if (Connection.State != HubConnectionState.Reconnecting)
@@ -388,6 +380,6 @@ internal sealed class HubConnectionProvider : IHubConnectionProvider
             reconnecting = reconnectionCompletion.Task;
         }
 
-        await reconnecting.WaitAsync(cancellationToken);
+        return reconnecting.WaitAsync(cancellationToken);
     }
 }

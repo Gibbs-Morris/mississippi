@@ -48,7 +48,7 @@ public sealed class HubConnectionProviderCompetingStartupFeatureStatusTests
                 }
             });
         Task starting = provider.EnsureConnectedAsync(TestContext.Current.CancellationToken);
-        await server.FirstNegotiation.WaitAsync(timeout, TestContext.Current.CancellationToken);
+        await server.WaitForFirstNegotiationAsync(timeout, TestContext.Current.CancellationToken);
         time.Advance(TimeSpan.FromMinutes(1));
         server.CompleteFirstNegotiation(200);
         await competingStart.WaitAsync(timeout, TestContext.Current.CancellationToken);

@@ -37,7 +37,7 @@ public sealed class HubConnectionProviderFailurePublicationRaceTests
             new StartupStatusNavigationManager(server.BaseUri),
             new(() => store.Object));
         Task starting = provider.EnsureConnectedAsync(TestContext.Current.CancellationToken);
-        await server.FirstNegotiation.WaitAsync(Timeout, TestContext.Current.CancellationToken);
+        await server.WaitForFirstNegotiationAsync(Timeout, TestContext.Current.CancellationToken);
         Task joined = provider.EnsureConnectedAsync(TestContext.Current.CancellationToken);
         Assert.False(joined.IsCompleted);
         Assert.False(starting.IsCompleted);
@@ -77,7 +77,7 @@ public sealed class HubConnectionProviderFailurePublicationRaceTests
                 }
             });
         Task starting = provider.EnsureConnectedAsync(TestContext.Current.CancellationToken);
-        await server.FirstNegotiation.WaitAsync(Timeout, TestContext.Current.CancellationToken);
+        await server.WaitForFirstNegotiationAsync(Timeout, TestContext.Current.CancellationToken);
         server.CompleteFirstNegotiation(401);
         HttpRequestException failure = await Assert.ThrowsAsync<HttpRequestException>(() =>
             starting.WaitAsync(Timeout, TestContext.Current.CancellationToken));

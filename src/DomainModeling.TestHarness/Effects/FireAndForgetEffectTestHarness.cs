@@ -105,7 +105,7 @@ public sealed class FireAndForgetEffectTestHarness<TEffect, TEvent, TAggregate>
     /// <param name="aggregateState">The current aggregate state.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>A task representing the asynchronous operation.</returns>
-    public async Task InvokeAsync(
+    public Task InvokeAsync(
         TEffect effect,
         TEvent eventData,
         TAggregate aggregateState,
@@ -113,7 +113,7 @@ public sealed class FireAndForgetEffectTestHarness<TEffect, TEvent, TAggregate>
     )
     {
         ArgumentNullException.ThrowIfNull(effect);
-        await effect.HandleAsync(eventData, aggregateState, BrookKey, EventPosition, cancellationToken);
+        return effect.HandleAsync(eventData, aggregateState, BrookKey, EventPosition, cancellationToken);
     }
 
     /// <summary>

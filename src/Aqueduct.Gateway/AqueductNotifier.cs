@@ -58,7 +58,7 @@ internal sealed class AqueductNotifier : IAqueductNotifier
     private IOptions<AqueductOptions> Options { get; }
 
     /// <inheritdoc />
-    public async Task SendToAllAsync(
+    public Task SendToAllAsync(
         string hubName,
         string method,
         ImmutableArray<object?> args,
@@ -77,11 +77,11 @@ internal sealed class AqueductNotifier : IAqueductNotifier
             MethodName = method,
             Args = args.AsSpan().ToArray(),
         };
-        await stream.OnNextAsync(message).ConfigureAwait(false);
+        return stream.OnNextAsync(message);
     }
 
     /// <inheritdoc />
-    public async Task SendToConnectionAsync(
+    public Task SendToConnectionAsync(
         string hubName,
         string connectionId,
         string method,
@@ -94,11 +94,11 @@ internal sealed class AqueductNotifier : IAqueductNotifier
         ArgumentException.ThrowIfNullOrEmpty(method);
         Logger.NotifierSendingToConnection(connectionId, hubName, method);
         ISignalRClientGrain clientGrain = GetClientGrain(hubName, connectionId);
-        await clientGrain.SendMessageAsync(method, args).ConfigureAwait(false);
+        return clientGrain.SendMessageAsync(method, args);
     }
 
     /// <inheritdoc />
-    public async Task SendToGroupAsync(
+    public Task SendToGroupAsync(
         string hubName,
         string groupName,
         string method,
@@ -111,7 +111,7 @@ internal sealed class AqueductNotifier : IAqueductNotifier
         ArgumentException.ThrowIfNullOrEmpty(method);
         Logger.NotifierSendingToGroup(groupName, hubName, method);
         ISignalRGroupGrain groupGrain = GetGroupGrain(hubName, groupName);
-        await groupGrain.SendMessageAsync(method, args).ConfigureAwait(false);
+        return groupGrain.SendMessageAsync(method, args);
     }
 
     private ISignalRClientGrain GetClientGrain(

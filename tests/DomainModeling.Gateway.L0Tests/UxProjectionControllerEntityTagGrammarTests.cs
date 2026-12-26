@@ -32,7 +32,7 @@ public sealed class UxProjectionControllerEntityTagGrammarTests
     [InlineData(0xD800, 1, false)]
     [InlineData(0xDC00, 1, true)]
     [InlineData(0xD800, 2, false)]
-    public async Task GetAsyncRejectsUnpairedSurrogates(
+    public Task GetAsyncRejectsUnpairedSurrogates(
         int codeUnit,
         int length,
         bool isMatchFirst
@@ -42,7 +42,7 @@ public sealed class UxProjectionControllerEntityTagGrammarTests
         Assert.True(char.IsSurrogate(surrogate));
         string invalidTag = "\"bad" + new string(surrogate, length) + "value\"";
         string[] headerValues = isMatchFirst ? ["\"42\"", invalidTag] : [invalidTag, "\"42\""];
-        await GetAsyncUsesEntityTagGrammar(false, headerValues);
+        return GetAsyncUsesEntityTagGrammar(false, headerValues);
     }
 
     /// <summary>
