@@ -148,6 +148,7 @@ $run = Join-Path (Resolve-Path -LiteralPath $OutputRoot).Path "sdk-$($id.Substri
 $relative = [IO.Path]::GetRelativePath($repository, $run)
 if (-not [IO.Path]::IsPathRooted($relative) -and $relative -notmatch '^\.\.[\\/]') { throw 'Choose a directory outside the checkout.' }
 $null = New-Item -ItemType Directory -Path $run
+'# Ignore response files above the isolated SDK proof.' | Set-Content -LiteralPath "$run/Directory.Build.rsp"
 Write-Host "Client SDK $version. Evidence in $run"
 $lease = Enter-RepositoryExecutionLease -RepoRoot $repository -OperationId "client-package-$id"
 try {
