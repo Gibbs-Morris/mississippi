@@ -153,6 +153,8 @@ Describe 'Spring validation' {
                 $env:GITHUB_PATH = Join-Path $repo 'github-path'
                 $cold = Initialize-RepositoryAspire -RepoRoot $repo -ForGitHubActions
                 $warm = Initialize-RepositoryAspire -RepoRoot $repo
+                @($cold) | Should -HaveCount 1
+                @($warm) | Should -HaveCount 1
                 $warm.CliPath | Should -BeExactly $cli
                 $cold.CliPath | Should -BeExactly $warm.CliPath
                 $cold.BundlePath | Should -BeExactly $warm.BundlePath

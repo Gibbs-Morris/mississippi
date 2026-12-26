@@ -3294,7 +3294,7 @@ function Initialize-RepositoryAspire {
         "AspireCliPath=$cli", "AspireCliBundlePath=$bundle", "ASPIRE_HOME=$aspireHome" |
             Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
     }
-    Write-Host "Verified Aspire CLI and bundle $installed in $($timer.ElapsedMilliseconds) ms at $bundle."
+    Write-Information -InformationAction Continue -MessageData "Verified Aspire CLI and bundle $installed in $($timer.ElapsedMilliseconds) ms at $bundle."
     return [pscustomobject]@{
         ToolPath = $toolPath
         CliPath = $cli
