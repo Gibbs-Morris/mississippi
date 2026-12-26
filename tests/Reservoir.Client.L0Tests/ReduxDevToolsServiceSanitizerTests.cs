@@ -25,10 +25,7 @@ public sealed class ReduxDevToolsServiceSanitizerTests : IAsyncDisposable
     /// <summary>
     ///     Initializes a new instance of the <see cref="ReduxDevToolsServiceSanitizerTests" /> class.
     /// </summary>
-    public ReduxDevToolsServiceSanitizerTests()
-    {
-        interop = new(jsRuntime);
-    }
+    public ReduxDevToolsServiceSanitizerTests() => interop = new(jsRuntime);
 
     /// <inheritdoc />
     public async ValueTask DisposeAsync()

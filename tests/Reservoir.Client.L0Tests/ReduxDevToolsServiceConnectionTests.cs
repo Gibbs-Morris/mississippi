@@ -501,6 +501,42 @@ public sealed class ReduxDevToolsServiceConnectionTests : IAsyncDisposable
     }
 
     /// <summary>
+    ///     After a temporary disconnect, the next dispatch should deliver an action with initialized state.
+    /// </summary>
+    /// <param name="operation">The call interrupted by a disconnection.</param>
+    /// <returns>A task representing the asynchronous test.</returns>
+    [Theory]
+    [InlineData("import")]
+    [InlineData("connect")]
+    [InlineData("init")]
+    [InlineData("send")]
+    public async Task ServiceResumesAfterBrowserReconnectsAsync(
+        string operation
+    )
+    {
+        // Arrange
+        using Store store = CreateStore();
+        await using ReduxDevToolsService service = CreateService(
+            store,
+            new()
+            {
+                Enablement = ReservoirDevToolsEnablement.Always,
+            });
+        jsRuntime.DisconnectOn = operation;
+        service.Initialize();
+
+        // Act
+        store.Dispatch(new TestAction());
+        Assert.Equal(0, jsRuntime.SendCount);
+        jsRuntime.DisconnectOn = null;
+        store.Dispatch(new TestAction());
+
+        // Assert
+        Assert.Equal(1, jsRuntime.InitCount);
+        Assert.Equal(1, jsRuntime.SendCount);
+    }
+
+    /// <summary>
     ///     Service should send actions to DevTools after connect.
     /// </summary>
     /// <returns>A <see cref="Task" /> representing the asynchronous unit test.</returns>
@@ -529,39 +565,6 @@ public sealed class ReduxDevToolsServiceConnectionTests : IAsyncDisposable
     }
 
     /// <summary>
-    ///     After a temporary disconnect, the next dispatch should deliver an action with initialized state.
-    /// </summary>
-    /// <param name="operation">The call interrupted by a disconnection.</param>
-    /// <returns>A task representing the asynchronous test.</returns>
-    [Theory]
-    [InlineData("import")]
-    [InlineData("connect")]
-    [InlineData("init")]
-    [InlineData("send")]
-    public async Task ServiceResumesAfterBrowserReconnectsAsync(
-        string operation
-    )
-    {
-        // Arrange
-        using Store store = CreateStore();
-        await using ReduxDevToolsService service = CreateService(
-            store,
-            new() { Enablement = ReservoirDevToolsEnablement.Always });
-        jsRuntime.DisconnectOn = operation;
-        service.Initialize();
-
-        // Act
-        store.Dispatch(new TestAction());
-        Assert.Equal(0, jsRuntime.SendCount);
-        jsRuntime.DisconnectOn = null;
-        store.Dispatch(new TestAction());
-
-        // Assert
-        Assert.Equal(1, jsRuntime.InitCount);
-        Assert.Equal(1, jsRuntime.SendCount);
-    }
-
-    /// <summary>
     ///     Stop should unsubscribe from store events.
     /// </summary>
     /// <returns>A <see cref="Task" /> representing the asynchronous unit test.</returns>
@@ -575,7 +578,6 @@ public sealed class ReduxDevToolsServiceConnectionTests : IAsyncDisposable
             Enablement = ReservoirDevToolsEnablement.Always,
         };
         await using ReduxDevToolsService service = CreateService(store, options);
-
         service.Initialize();
         store.Dispatch(new TestAction());
         await Task.Delay(50, TestContext.Current.CancellationToken);

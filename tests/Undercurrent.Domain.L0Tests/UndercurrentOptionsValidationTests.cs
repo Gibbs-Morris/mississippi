@@ -34,7 +34,8 @@ public sealed class UndercurrentOptionsValidationTests
         ServiceCollection services = new();
         Assert.Same(services, services.AddUndercurrentDomain(configuration.GetSection("Undercurrent")));
         using ServiceProvider provider = services.BuildServiceProvider();
-        await provider.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(TestContext.Current.CancellationToken);
+        await provider.GetRequiredService<IAsyncStartupValidator>()
+            .ValidateAsync(TestContext.Current.CancellationToken);
         UserNotificationsOptions options =
             provider.GetRequiredService<IOptions<UndercurrentOptions>>().Value.Notifications;
         Assert.Equal(3, options.MaxNotifications);
@@ -53,7 +54,8 @@ public sealed class UndercurrentOptionsValidationTests
         ServiceCollection services = new();
         services.AddUndercurrentDomain(4, 12, TimeSpan.FromHours(12));
         using ServiceProvider provider = services.BuildServiceProvider();
-        await provider.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(TestContext.Current.CancellationToken);
+        await provider.GetRequiredService<IAsyncStartupValidator>()
+            .ValidateAsync(TestContext.Current.CancellationToken);
         UserNotificationsOptions options =
             provider.GetRequiredService<IOptions<UndercurrentOptions>>().Value.Notifications;
         Assert.Equal(4, options.MaxNotifications);
@@ -82,7 +84,8 @@ public sealed class UndercurrentOptionsValidationTests
         services.AddUndercurrentDomain(notifications, receipts, TimeSpan.FromDays(7));
         using ServiceProvider provider = services.BuildServiceProvider();
         await Assert.ThrowsAsync<OptionsValidationException>(async () =>
-            await provider.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(TestContext.Current.CancellationToken));
+            await provider.GetRequiredService<IAsyncStartupValidator>()
+                .ValidateAsync(TestContext.Current.CancellationToken));
     }
 
     /// <summary>Nonpositive lifetimes, absent policy, and invalid length budgets are rejected.</summary>
@@ -215,7 +218,8 @@ public sealed class UndercurrentOptionsValidationTests
         services.AddUndercurrentDomain(options => options.Notifications.MaxSnapshotSizeBytes = bytes);
         using ServiceProvider provider = services.BuildServiceProvider();
         await Assert.ThrowsAsync<OptionsValidationException>(async () =>
-            await provider.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(TestContext.Current.CancellationToken));
+            await provider.GetRequiredService<IAsyncStartupValidator>()
+                .ValidateAsync(TestContext.Current.CancellationToken));
     }
 
     /// <summary>Options registration rejects missing configuration callbacks, sections, and collections.</summary>
