@@ -11,7 +11,7 @@ internal sealed class HeldSubscriptionContinuationContext : SynchronizationConte
 {
     private readonly Queue<(SendOrPostCallback Callback, object? State)> callbacks = new();
 
-    private readonly object gate = new();
+    private readonly Lock gate = new();
 
     private readonly TaskCompletionSource posted = new(TaskCreationOptions.RunContinuationsAsynchronously);
 

@@ -12,7 +12,7 @@ namespace Mississippi.Brooks.Runtime.Storage.Cosmos.L0Tests.Locking;
 /// </summary>
 internal sealed class LeaseTestTimeProvider : TimeProvider
 {
-    private readonly object state = new();
+    private readonly Lock state = new();
 
     private int activeTimers;
 

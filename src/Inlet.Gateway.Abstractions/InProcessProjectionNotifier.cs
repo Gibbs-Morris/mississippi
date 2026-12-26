@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Threading;
 
 using Microsoft.Extensions.Logging;
 
@@ -146,7 +147,7 @@ internal sealed class InProcessProjectionNotifier : IServerProjectionNotifier
 
     private sealed class SubscriptionCollection
     {
-        private readonly object syncRoot = new();
+        private readonly Lock syncRoot = new();
 
         public SubscriptionCollection(
             string projectionType,

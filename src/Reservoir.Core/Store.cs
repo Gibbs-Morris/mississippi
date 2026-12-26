@@ -35,7 +35,7 @@ public class Store : IStore
 
     private readonly List<Action> listeners = [];
 
-    private readonly object listenersLock = new();
+    private readonly Lock listenersLock = new();
 
     private readonly List<IMiddleware> middlewares = [];
 

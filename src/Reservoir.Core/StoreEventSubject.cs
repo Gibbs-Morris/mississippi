@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
 
 
 namespace Mississippi.Reservoir.Core;
@@ -18,7 +19,7 @@ internal sealed class StoreEventSubject<T>
     : IObservable<T>,
       IDisposable
 {
-    private readonly object subscribersLock = new();
+    private readonly Lock subscribersLock = new();
 
     private bool disposed;
 

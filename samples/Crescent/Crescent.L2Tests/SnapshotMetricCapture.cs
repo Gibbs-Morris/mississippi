@@ -14,7 +14,7 @@ internal sealed class SnapshotMetricCapture : IDisposable
 
     private readonly List<SnapshotMetricMeasurement> measurements = [];
 
-    private readonly object syncLock = new();
+    private readonly Lock syncLock = new();
 
     /// <summary>
     ///     Initializes a new instance of the <see cref="SnapshotMetricCapture" /> class.

@@ -189,7 +189,7 @@ public sealed class AggregateControllerBaseTests
         TestableAggregateController controller = new(NullControllerLogger);
         TestCommand command = new("test");
 
-        Task<OperationResult> FailingServiceMethodAsync(
+        static Task<OperationResult> FailingServiceMethodAsync(
             string id,
             TestCommand cmd,
             CancellationToken ct
