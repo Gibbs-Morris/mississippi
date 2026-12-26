@@ -54,15 +54,16 @@
     <PackageVersion Include="Microsoft.Orleans.Clustering.AzureStorage" Version="10.4.2" />
     <PackageVersion Include="Microsoft.AspNetCore.SignalR.Client" Version="11.0.1" />
     <!-- .NET Aspire -->
-    <PackageVersion Include="Aspire.Hosting.AppHost" Version="13.6.5" />
-    <PackageVersion Include="Aspire.Hosting.Azure.CosmosDB" Version="13.6.5" />
-    <PackageVersion Include="Aspire.Hosting.Azure.Storage" Version="13.6.5" />
-    <PackageVersion Include="Aspire.Hosting.Orleans" Version="13.6.5" />
-    <PackageVersion Include="Aspire.Azure.Storage.Blobs" Version="13.6.5" />
-    <PackageVersion Include="Aspire.Azure.Storage.Queues" Version="13.6.5" />
-    <PackageVersion Include="Aspire.Azure.Data.Tables" Version="13.6.5" />
-    <PackageVersion Include="Aspire.Microsoft.Azure.Cosmos" Version="13.6.5" />
-    <PackageVersion Include="Aspire.Hosting.Testing" Version="13.6.5" />
+    <PackageVersion Include="Aspire.Hosting.AppHost" Version="17.0.2" />
+    <PackageVersion Include="Aspire.Hosting.Azure.CosmosDB" Version="17.0.2" />
+    <PackageVersion Include="Aspire.Hosting.Azure.Storage" Version="17.0.2" />
+    <PackageVersion Include="Aspire.Hosting.Dotnet" Version="17.0.2" />
+    <PackageVersion Include="Aspire.Hosting.Orleans" Version="17.0.2" />
+    <PackageVersion Include="Aspire.Azure.Storage.Blobs" Version="17.0.2" />
+    <PackageVersion Include="Aspire.Azure.Storage.Queues" Version="17.0.2" />
+    <PackageVersion Include="Aspire.Azure.Data.Tables" Version="17.0.2" />
+    <PackageVersion Include="Aspire.Microsoft.Azure.Cosmos" Version="17.0.2" />
+    <PackageVersion Include="Aspire.Hosting.Testing" Version="17.0.2" />
     <!-- Playwright for E2E tests -->
     <PackageVersion Include="Microsoft.Playwright" Version="1.66.1" />
     <PackageVersion Include="Moq" Version="4.21.0" />
