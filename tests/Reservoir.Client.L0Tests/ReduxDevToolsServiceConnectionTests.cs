@@ -28,10 +28,7 @@ public sealed class ReduxDevToolsServiceConnectionTests : IAsyncDisposable
     /// <summary>
     ///     Initializes a new instance of the <see cref="ReduxDevToolsServiceConnectionTests" /> class.
     /// </summary>
-    public ReduxDevToolsServiceConnectionTests()
-    {
-        interop = new(jsRuntime);
-    }
+    public ReduxDevToolsServiceConnectionTests() => interop = new(jsRuntime);
 
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
