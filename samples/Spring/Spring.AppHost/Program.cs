@@ -1,11 +1,10 @@
 using Aspire.Hosting;
 using Aspire.Hosting.ApplicationModel;
 using Aspire.Hosting.Azure;
+using Aspire.Hosting.Dotnet;
 using Aspire.Hosting.Orleans;
 
 using Microsoft.Extensions.Configuration;
-
-using Projects;
 
 
 IDistributedApplicationBuilder builder = DistributedApplication.CreateBuilder(args);
@@ -48,7 +47,8 @@ OrleansService orleans = builder.AddOrleans("default")
 // Add MississippiSamples.Spring.Runtime - business runtime host (runs in an Orleans silo)
 // WithReference cosmos/blobs for event sourcing storage (Brooks + Snapshots)
 // WithHealthCheck ensures the runtime host is fully ready before dependents start
-IResourceBuilder<ProjectResource> springRuntime = builder.AddProject<Spring_Runtime>("spring-runtime")
+IResourceBuilder<DotnetProjectResource> springRuntime = builder
+    .AddDotnetProject("spring-runtime", "../Spring.Runtime/Spring.Runtime.csproj")
     .WithReference(orleans)
     .WithReference(cosmos)
     .WithReference(blobs)
@@ -59,7 +59,8 @@ IResourceBuilder<ProjectResource> springRuntime = builder.AddProject<Spring_Runt
 // Add MississippiSamples.Spring.Gateway with resource references
 // This host is an Orleans client that connects to the runtime host's Orleans silo
 // WaitFor ensures the gateway doesn't start until dependencies are ready
-IResourceBuilder<ProjectResource> springGateway = builder.AddProject<Spring_Gateway>("spring-gateway")
+IResourceBuilder<DotnetProjectResource> springGateway = builder
+    .AddDotnetProject("spring-gateway", "../Spring.Gateway/Spring.Gateway.csproj")
     .WithReference(orleans.AsClient())
     .WaitFor(storage)
     .WaitFor(springRuntime)

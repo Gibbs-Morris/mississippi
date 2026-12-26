@@ -145,6 +145,10 @@ jobs:
           if ($installedVersion.Split('+')[0] -ne $env:ASPIRE_VERSION) { throw "Expected Aspire CLI $env:ASPIRE_VERSION; found $installedVersion." }
           $toolPath | Out-File -FilePath $env:GITHUB_PATH -Append
       - name: Run L2
+        env:
+          # Aspire builds the Spring services again when the host starts.
+          RestoreLockedMode: 'true'
+          Version: ${{ steps.gitversion.outputs.SemVer }}
         run: |
           Set-StrictMode -Version Latest
           $ErrorActionPreference = 'Stop'
@@ -152,6 +156,7 @@ jobs:
           Invoke-SolutionTests -SolutionPath $env:SOLUTION -Configuration $env:CONFIGURATION -TestLevels L2Tests -AdditionalArguments '--no-build' -ResultsRoot artifacts/ci-benchmark/test-results | Out-Host
       - name: Run Spring L3 with canonical restore and build
         env:
+          RestoreLockedMode: 'true'
           # Keep Blazor asset fingerprints consistent across the two sample builds.
           Version: ${{ steps.gitversion.outputs.SemVer }}
           SPRING_TEST_SUITE: ${{ inputs.suite || 'Smoke' }}

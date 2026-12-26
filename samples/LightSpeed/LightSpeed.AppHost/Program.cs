@@ -1,8 +1,7 @@
 using Aspire.Hosting;
 
-using Projects;
-
 
 IDistributedApplicationBuilder builder = DistributedApplication.CreateBuilder(args);
-builder.AddProject<LightSpeed_Gateway>("lightspeed-gateway").WithExternalHttpEndpoints();
+builder.AddDotnetProject("lightspeed-gateway", "../LightSpeed.Gateway/LightSpeed.Gateway.csproj")
+    .WithExternalHttpEndpoints();
 await builder.Build().RunAsync();
