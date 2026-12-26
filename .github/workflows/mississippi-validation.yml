@@ -49,9 +49,7 @@ jobs:
           foreach ($level in @('L0Tests', 'L1Tests', 'L2Tests', 'L3Tests')) {
             $levels[$level] = @($projects | Where-Object { $_ -match "\.$level\.csproj$" }).Count
           }
-          [xml]$packages = Get-Content -LiteralPath Directory.Packages.props -Raw
-          $aspireVersion = ($packages.Project.ItemGroup.PackageVersion | Where-Object Include -eq 'Aspire.Hosting.AppHost').Version
-          if ($aspireVersion -notmatch '^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$') { throw 'Expected one pinned Aspire version.' }
+          $aspireVersion = Get-PinnedAspireVersion -RepoRoot $env:GITHUB_WORKSPACE
           $sdk = (Invoke-RepositoryProcess -FilePath dotnet -Arguments @('--version') | Out-String).Trim()
           $source = (Invoke-RepositoryProcess -FilePath git -Arguments @('rev-parse', 'HEAD') | Out-String).Trim()
           $null = New-Item -ItemType Directory -Path artifacts/ci-benchmark -Force
@@ -89,6 +87,21 @@ jobs:
           $ErrorActionPreference = 'Stop'
           Import-Module ./eng/src/agent-scripts/RepositoryAutomation.psm1 -Force
           Invoke-RepositoryProcess -FilePath dotnet -Arguments @('restore', $env:SOLUTION, '--locked-mode') | Out-Host
+      - name: Cache versioned Aspire CLI
+        id: aspire
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: artifacts/tools/aspire-${{ steps.inventory.outputs.aspire-version }}
+          key: ${{ runner.os }}-${{ runner.arch }}-aspire-${{ steps.inventory.outputs.aspire-version }}-sdk-${{ steps.inventory.outputs.sdk }}
+      - name: Restore tools and prepare pinned Aspire CLI and bundle
+        env:
+          ASPIRE_VERSION: ${{ steps.inventory.outputs.aspire-version }}
+        run: |
+          Set-StrictMode -Version Latest
+          $ErrorActionPreference = 'Stop'
+          Import-Module ./eng/src/agent-scripts/RepositoryAutomation.psm1 -Force
+          Invoke-DotnetToolRestore -RepoRoot $env:GITHUB_WORKSPACE
+          Initialize-RepositoryAspire -RepoRoot $env:GITHUB_WORKSPACE -Version $env:ASPIRE_VERSION -ForGitHubActions | Out-Host
       - name: Build solution once for L0-L2
         env:
           BUILD_VERSION: ${{ steps.gitversion.outputs.semVer }}
@@ -109,28 +122,6 @@ jobs:
           $ErrorActionPreference = 'Stop'
           Import-Module ./eng/src/agent-scripts/RepositoryAutomation.psm1 -Force
           Invoke-SolutionTests -SolutionPath $env:SOLUTION -Configuration $env:CONFIGURATION -TestLevels L1Tests -AdditionalArguments '--no-build' -ResultsRoot artifacts/ci-benchmark/test-results | Out-Host
-      - name: Cache versioned Aspire CLI
-        id: aspire
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: artifacts/tools/aspire-${{ steps.inventory.outputs.aspire-version }}
-          key: ${{ runner.os }}-${{ runner.arch }}-aspire-${{ steps.inventory.outputs.aspire-version }}-sdk-${{ steps.inventory.outputs.sdk }}
-      - name: Restore tools and verify local Aspire CLI
-        env:
-          ASPIRE_VERSION: ${{ steps.inventory.outputs.aspire-version }}
-        run: |
-          Set-StrictMode -Version Latest
-          $ErrorActionPreference = 'Stop'
-          Import-Module ./eng/src/agent-scripts/RepositoryAutomation.psm1 -Force
-          Invoke-DotnetToolRestore -RepoRoot $env:GITHUB_WORKSPACE
-          $toolPath = Join-Path $env:GITHUB_WORKSPACE "artifacts/tools/aspire-$env:ASPIRE_VERSION"
-          $aspire = Join-Path $toolPath 'aspire'
-          if (-not (Test-Path -LiteralPath $aspire -PathType Leaf)) {
-            Invoke-RepositoryProcess -FilePath dotnet -Arguments @('tool', 'install', 'Aspire.Cli', '--version', $env:ASPIRE_VERSION, '--tool-path', $toolPath) | Out-Host
-          }
-          $installedVersion = (Invoke-RepositoryProcess -FilePath $aspire -Arguments @('--version') | Out-String).Trim()
-          if ($installedVersion.Split('+')[0] -ne $env:ASPIRE_VERSION) { throw "Expected Aspire CLI $env:ASPIRE_VERSION; found $installedVersion." }
-          $toolPath | Out-File -FilePath $env:GITHUB_PATH -Append
       - name: Run L2
         run: |
           Set-StrictMode -Version Latest
