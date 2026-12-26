@@ -14,7 +14,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Spring.Gateway\Spring.Gateway.csproj" ReferenceOutputAssembly="false" />
-    <ProjectReference Include="..\Spring.Runtime\Spring.Runtime.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\Spring.Gateway\Spring.Gateway.csproj" ReferenceOutputAssembly="false" Private="false" />
+    <ProjectReference Include="..\Spring.Runtime\Spring.Runtime.csproj" ReferenceOutputAssembly="false" Private="false" />
   </ItemGroup>
 </Project>
