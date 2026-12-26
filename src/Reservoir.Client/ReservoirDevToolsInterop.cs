@@ -1,6 +1,7 @@
 using System;
 using System.Threading.Tasks;
 
+using Microsoft.Extensions.Logging;
 using Microsoft.JSInterop;
 
 
@@ -17,15 +18,21 @@ internal sealed class ReservoirDevToolsInterop : IAsyncDisposable
     ///     Initializes a new instance of the <see cref="ReservoirDevToolsInterop" /> class.
     /// </summary>
     /// <param name="jsRuntime">The JavaScript runtime.</param>
+    /// <param name="logger">The logger for browser disconnections.</param>
     public ReservoirDevToolsInterop(
-        IJSRuntime jsRuntime
+        IJSRuntime jsRuntime,
+        ILogger<ReservoirDevToolsInterop> logger
     )
     {
         ArgumentNullException.ThrowIfNull(jsRuntime);
+        ArgumentNullException.ThrowIfNull(logger);
         JsRuntime = jsRuntime;
+        Logger = logger;
     }
 
     private IJSRuntime JsRuntime { get; }
+
+    private ILogger<ReservoirDevToolsInterop> Logger { get; }
 
     /// <summary>
     ///     Connects to the Redux DevTools extension.
@@ -51,8 +58,9 @@ internal sealed class ReservoirDevToolsInterop : IAsyncDisposable
 
             return await module.InvokeAsync<bool>("connect", options, dotNetRef);
         }
-        catch (JSDisconnectedException)
+        catch (JSDisconnectedException ex)
         {
+            Logger.DevToolsDisconnected(ex, module is null ? "import" : "connect");
             return false;
         }
     }
@@ -110,9 +118,9 @@ internal sealed class ReservoirDevToolsInterop : IAsyncDisposable
             await module.InvokeVoidAsync(identifier, arguments);
             return true;
         }
-        catch (JSDisconnectedException)
+        catch (JSDisconnectedException ex)
         {
-            // A later call may succeed if the browser reconnects.
+            Logger.DevToolsDisconnected(ex, identifier);
             return false;
         }
     }

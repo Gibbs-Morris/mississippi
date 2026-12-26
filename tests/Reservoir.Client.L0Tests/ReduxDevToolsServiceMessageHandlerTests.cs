@@ -22,7 +22,8 @@ public sealed class ReduxDevToolsServiceMessageHandlerTests : IAsyncDisposable
     /// <summary>
     ///     Initializes a new instance of the <see cref="ReduxDevToolsServiceMessageHandlerTests" /> class.
     /// </summary>
-    public ReduxDevToolsServiceMessageHandlerTests() => interop = new(new DevToolsJsRuntime());
+    public ReduxDevToolsServiceMessageHandlerTests() =>
+        interop = new(new DevToolsJsRuntime(), NullLogger<ReservoirDevToolsInterop>.Instance);
 
     /// <inheritdoc />
     public async ValueTask DisposeAsync()

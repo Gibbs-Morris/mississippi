@@ -1,11 +1,14 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using System.Threading.Tasks;
 
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using Microsoft.JSInterop;
 
 using Mississippi.Reservoir.Abstractions;
 using Mississippi.Reservoir.Abstractions.Actions;
@@ -26,10 +29,12 @@ public sealed class ReduxDevToolsServiceConnectionTests : IAsyncDisposable
 
     private readonly DevToolsJsRuntime jsRuntime = new();
 
+    private readonly Mock<ILogger<ReservoirDevToolsInterop>> logger = new();
+
     /// <summary>
     ///     Initializes a new instance of the <see cref="ReduxDevToolsServiceConnectionTests" /> class.
     /// </summary>
-    public ReduxDevToolsServiceConnectionTests() => interop = new(jsRuntime);
+    public ReduxDevToolsServiceConnectionTests() => interop = new(jsRuntime, logger.Object);
 
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
@@ -555,6 +560,7 @@ public sealed class ReduxDevToolsServiceConnectionTests : IAsyncDisposable
             {
                 Enablement = ReservoirDevToolsEnablement.Always,
             });
+        logger.Setup(value => value.IsEnabled(LogLevel.Debug)).Returns(true);
         jsRuntime.DisconnectOn = operation;
         service.Initialize();
 
@@ -567,6 +573,22 @@ public sealed class ReduxDevToolsServiceConnectionTests : IAsyncDisposable
         // Assert
         Assert.Equal(1, jsRuntime.InitCount);
         Assert.Equal(1, jsRuntime.SendCount);
+        IInvocation log = Assert.Single(logger.Invocations, call => call.Method.Name == nameof(ILogger.Log));
+        Assert.Equal(LogLevel.Debug, log.Arguments[0]);
+        EventId eventId = Assert.IsType<EventId>(log.Arguments[1]);
+        Assert.Equal(6, eventId.Id);
+        Assert.Equal(nameof(DevToolsLoggerExtensions.DevToolsDisconnected), eventId.Name);
+        Assert.IsType<JSDisconnectedException>(log.Arguments[3]);
+        IReadOnlyList<KeyValuePair<string, object?>> fields =
+            Assert.IsType<IReadOnlyList<KeyValuePair<string, object?>>>(log.Arguments[2], false);
+        Assert.Equal(operation, fields[0].Value);
+        Assert.Equal("Identifier", fields[0].Key);
+        Assert.Equal("Browser disconnected during Redux DevTools operation {Identifier}.", fields[1].Value);
+        logger.Setup(value => value.IsEnabled(LogLevel.Debug)).Returns(false);
+        jsRuntime.DisconnectOn = "disconnect";
+        service.Stop();
+        logger.Verify(value => value.IsEnabled(LogLevel.Debug), Times.Exactly(2));
+        Assert.Single(logger.Invocations, call => call.Method.Name == nameof(ILogger.Log));
     }
 
     /// <summary>

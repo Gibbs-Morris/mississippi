@@ -22,7 +22,8 @@ public sealed class ReduxDevToolsServiceStrictModeTests : IAsyncDisposable
     /// <summary>
     ///     Initializes a new instance of the <see cref="ReduxDevToolsServiceStrictModeTests" /> class.
     /// </summary>
-    public ReduxDevToolsServiceStrictModeTests() => interop = new(new DevToolsJsRuntime());
+    public ReduxDevToolsServiceStrictModeTests() =>
+        interop = new(new DevToolsJsRuntime(), NullLogger<ReservoirDevToolsInterop>.Instance);
 
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
