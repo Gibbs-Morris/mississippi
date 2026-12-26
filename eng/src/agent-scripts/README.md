@@ -228,12 +228,18 @@ developer work.
 
 `ValidationEvidence.psm1` writes atomic `.scratchpad/validation-evidence/<run-id>/evidence.json` records for the full pipeline, focused project quality, and Spring validation paths. Each record contains the schema version, run identity, base/head revisions, dirty-tree state, selected input SHA-256 hashes, status (`PASS`, `FAIL`, `INCOMPLETE`, `SKIPPED`, or prerequisite `READY`), exit/test counts, and relative artifact references. `Test-ValidationEvidence` re-fingerprints the selected inputs and fails closed for stale source, missing artifacts, malformed reports, or a prerequisite/skipped result presented as executed PASS. Reports contain no environment dump or credentials; machine-specific paths remain relative where possible.
 
+## Verify the installed Client SDK
+
+Run `pwsh ./eng/tests/sdk-client/test-client-package.ps1` from the checkout with the pinned .NET SDK and access to nuget.org. The script packs the client dependency graph into a new local feed. It restores a .NET 11 Order client outside the checkout and verifies that every Mississippi package matches the local archive.
+
+The SDK alone and the SDK with a direct `Mississippi.Inlet.Client` reference must each generate one request type and register one Order feature. Each sends one POST to an in-memory handler. A control removes just the client generator and requires a missing `Features` diagnostic. The script prints the directory containing the packages, compiler inputs and logs. Use `-OutputRoot` to choose an existing parent directory outside the checkout.
+
 ## xUnit v3 runner and reports
 
 Actual test projects use xUnit Core Framework v3 through `xunit.v3` 4.0.0 and Microsoft.Testing.Platform 2.3.3. Shared fixture libraries use extensibility contracts; assertion-only harnesses use `xunit.v3.assert`. Library projects do not become executables.
 
 Use `test-solution.ps1` for L0/L1 selection, `test-project-quality.ps1` for focused coverage, and `test-spring.ps1` for Spring L2/L3 validation. `dotnet test` uses explicit `--project` or `--solution` selectors with MTP. VSTest's `--logger`, `--collect`, and run-configuration arguments do not apply to these commands.
 
-Solution execution selects projects by level and checks every module's TRX result. Each project has its own results directory. The three existing empty SDK facade projects (`Sdk.Client.L0Tests`, `Sdk.Gateway.L0Tests`, and `Sdk.Runtime.L0Tests`) may return the MTP no-tests exit code; every other selected project must execute tests, and an entirely empty solution run fails.
+Solution execution selects projects by level and checks every module's TRX result. Each project has its own results directory. Only `Sdk.Gateway.L0Tests` and `Sdk.Runtime.L0Tests` may return the MTP no-tests exit code. Every other selected project must execute tests. An entirely empty solution run fails.
 
 Coverlet MTP uses the shared `testconfig.json` copied into test outputs. Its settings preserve the previous collector's source/attribute and automatic-property coverage choices. Cobertura filenames include timestamps; report consumers search for `*cobertura*.xml`. Stryker uses its MTP runner and retains complete-report validation independently of score-threshold exit status.

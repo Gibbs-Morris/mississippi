@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <PropertyGroup>
-        <Description>Unit-test project scaffold for the bundled Blazor state management and live server read-model services.</Description>
+        <Description>Checks for client SDK package contents and compiler inputs.</Description>
     </PropertyGroup>
     <ItemGroup>
         <ProjectReference Include="..\..\src\Sdk.Client\Sdk.Client.csproj" />

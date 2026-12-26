@@ -1638,7 +1638,7 @@ function Invoke-TestModule {
         '--report-xunit-trx', '--report-xunit-trx-filename', "test_results_$projectName.trx",
         '--results-directory', $moduleDirectory)
     # These existing SDK facade projects have no test implementations; all other modules must execute tests.
-    $emptyFacade = $projectName -in @('Sdk.Client.L0Tests', 'Sdk.Gateway.L0Tests', 'Sdk.Runtime.L0Tests')
+    $emptyFacade = $projectName -in @('Sdk.Gateway.L0Tests', 'Sdk.Runtime.L0Tests')
     if ($emptyFacade) { $arguments += @('--ignore-exit-code', '8') }
     if ($CollectCoverage) { $arguments += @('--coverlet', '--coverlet-output-format', 'cobertura') }
     if ($TestLevels) {
