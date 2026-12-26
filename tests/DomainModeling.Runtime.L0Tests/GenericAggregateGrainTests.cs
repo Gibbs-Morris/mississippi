@@ -26,6 +26,7 @@ namespace Mississippi.DomainModeling.Runtime.L0Tests;
 /// <summary>
 ///     Tests for <see cref="GenericAggregateGrain{TAggregate}" />.
 /// </summary>
+[Collection("Aggregate metrics")]
 public class GenericAggregateGrainTests
 {
     private const string TestEntityId = "entity-123";
