@@ -800,3 +800,226 @@ applyTo: '.github/agents/cs-*.agent.md'
         ($json | ConvertFrom-Json).Complete | Should -BeTrue
     }
 }
+
+BeforeDiscovery {
+    $cases = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'fixtures/agent-context-cases.json') -Raw |
+        ConvertFrom-Json -AsHashtable
+}
+
+Describe 'Repository instruction decisions' {
+    BeforeAll {
+        $repoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../../..'))
+        Import-Module (Join-Path $repoRoot 'eng/src/agent-scripts/AgentContext.psm1') -Force
+        $handler = 'samples/Spring/Spring.Domain/Aggregates/BankAccount/Handlers/DepositFundsHandler.cs'
+        $generator = 'src/Inlet.Client.Generators/CommandClientActionEffectsGenerator.cs'
+        $spring = Get-AgentContext -RepositoryRoot $repoRoot -ReviewedPath $handler
+
+        # Discover the real inventory once. Replay it without rescanning the checkout or editing its rules.
+        $guidance = Join-Path $TestDrive 'guidance'
+        foreach ($entry in $spring.Entries) {
+            $destination = Join-Path $guidance $entry.Path
+            New-Item -Path (Split-Path -Parent $destination) -ItemType Directory -Force | Out-Null
+            Copy-Item -LiteralPath (Join-Path $repoRoot $entry.Path) -Destination $destination
+        }
+
+        function Assert-TaskRules {
+            param(
+                [Parameter(Mandatory)][object]$Selection,
+                [Parameter(Mandatory)][string]$Reason,
+                [Parameter(Mandatory)][string[]]$Rules
+            )
+            if (-not $Selection.Complete) { throw "Incomplete selection. $($Selection.Unresolved -join ' ')" }
+            foreach ($rule in $Rules) {
+                $file = ".github/instructions/$rule.instructions.md"
+                $match = @($Selection.Selected | Where-Object Path -CEQ $file)
+                if ($match.Count -ne 1) { throw "Missing $rule guidance for $Reason." }
+                if ($match[0].Reasons -cnotcontains $Reason) { throw "Missing reason $Reason for $rule." }
+            }
+        }
+    }
+
+    It 'keeps Spring command validation in the domain handler instead of the gateway' {
+        Test-Path -LiteralPath (Join-Path $repoRoot $handler) -PathType Leaf | Should -BeTrue
+        Assert-TaskRules $spring "path:reviewed:$handler" @('coding-discipline', 'mississippi-framework', 'domain-modeling', 'csharp')
+    }
+
+    It 'checks generated effects against framework patterns even when only the generator changes' {
+        Test-Path -LiteralPath (Join-Path $repoRoot $generator) -PathType Leaf | Should -BeTrue
+        $selection = Get-AgentContext -RepositoryRoot $guidance -ReviewedPath $generator
+        Assert-TaskRules $selection "path:reviewed:$generator" @('framework-patterns', 'csharp', 'naming')
+    }
+
+    It 'detects missing caller input despite a complete selection because <mistake>' -ForEach $cases.embedded {
+        Get-Content -LiteralPath (Join-Path $repoRoot $path) -Raw | Should -Match $marker
+        $selection = Get-AgentContext -RepositoryRoot $guidance -ReviewedPath $path
+        Assert-TaskRules $selection "path:reviewed:$path" $pathRules
+        $selection.ContentDomains | Should -HaveCount 0
+        foreach ($rule in $languageRules) {
+            { Assert-TaskRules $selection "content-domain:$domain" $rule } |
+                Should -Throw -ExpectedMessage "Missing $rule guidance for content-domain:$domain."
+        }
+    }
+
+    It 'keeps the file rules and adds the <domain> rules when reviewing <path>' -ForEach $cases.embedded {
+        $selection = Get-AgentContext -RepositoryRoot $guidance -ReviewedPath $path -ContentDomain $domain
+        Assert-TaskRules $selection "path:reviewed:$path" $pathRules
+        Assert-TaskRules $selection "content-domain:$domain" $languageRules
+    }
+
+    It 'requires explicit PowerShell exit codes even outside eng' {
+        Test-Path -LiteralPath (Join-Path $repoRoot 'doctor.ps1') -PathType Leaf | Should -BeTrue
+        $selection = Get-AgentContext -RepositoryRoot $guidance -ReviewedPath 'doctor.ps1'
+        Assert-TaskRules $selection 'path:reviewed:doctor.ps1' 'powershell'
+        Get-Content -LiteralPath (Join-Path $guidance '.github/instructions/powershell.instructions.md') -Raw |
+            Should -MatchExactly '(?m)^- Scripts (?:\*\*MUST\*\*|MUST) use explicit exit codes\b'
+    }
+
+    It 'requires inspection of conflicting scopes instead of trusting the first applyTo' {
+        $file = '.github/instructions/ambiguous.instructions.md'
+        $ambiguousRoot = Join-Path $TestDrive 'ambiguous'
+        Copy-Item -LiteralPath $guidance -Destination $ambiguousRoot -Recurse -Force
+        Set-Content -LiteralPath (Join-Path $ambiguousRoot $file) -Value @'
+---
+applyTo: '**/*.cs'
+applyTo: '**/*.ps1'
+---
+
+# Ambiguous scope
+'@
+        $selection = Get-AgentContext -RepositoryRoot $ambiguousRoot -ReviewedPath 'doctor.ps1'
+        Assert-TaskRules $selection 'unknown-scope-requires-inspection' 'ambiguous'
+        $entry = $selection.Selected | Where-Object Path -EQ $file
+        $entry.ScopeStatus | Should -Be 'unknown'
+        $entry.ScopeNote | Should -Match 'exactly one applyTo'
+        $entry.Reasons | Should -Not -Contain 'path:reviewed:doctor.ps1'
+    }
+
+    It 'retains both planning and review duties alongside changed and intended paths' {
+        $tests = 'eng/tests/agent-scripts/AgentContext.Tests.ps1'
+        $selection = Get-AgentContext -RepositoryRoot $guidance -ChangedPath 'doctor.ps1' -IntendedPath $tests -WorkflowRole planner, cs-reviewer-pedantic
+        Assert-TaskRules $selection 'path:changed:doctor.ps1' 'powershell'
+        Assert-TaskRules $selection "path:intended:$tests" 'self-taught-powershell'
+        Assert-TaskRules $selection 'workflow-role:planner' 'agent-planning-methodology'
+        Assert-TaskRules $selection 'workflow-role:cs-reviewer-pedantic' 'clean-squad'
+    }
+
+    It 'keeps the retired UseAqueduct example as migration history and reviews the target C# separately' {
+        $path = 'docs/Docusaurus/docs/aqueduct/migration/migration.md'
+        $selection = Get-AgentContext -RepositoryRoot $guidance -ReviewedPath $path -ContentDomain CSharp
+        Assert-TaskRules $selection "path:reviewed:$path" @('documentation-authoring', 'feature-documentation-structure')
+        Assert-TaskRules $selection 'content-domain:CSharp' @('csharp', 'service-registration')
+        $authoring = $selection.Selected | Where-Object Path -EQ '.github/instructions/documentation-authoring.instructions.md'
+        $contract = '../../.agents/skills/author-technical-documentation/references/migration.md'
+        $authoring.ReferencedRoutes | Should -Contain $contract
+        $sourceDirectory = Split-Path -Parent (Join-Path $repoRoot $authoring.Path)
+        Test-Path -LiteralPath (Join-Path $sourceDirectory $contract) -PathType Leaf | Should -BeTrue
+        $note = Get-Content -LiteralPath (Join-Path $repoRoot $path) -Raw
+        $note | Should -Match '(?s)source uses.*?UseAqueduct\(.*?target uses.*?runtime\.AddAqueduct\('
+    }
+
+    Context 'Custom command route replay' {
+        BeforeAll {
+            # Synthetic review evidence exercises decisions, without claiming a live build or HTTP exchange.
+            $fixturePath = Join-Path $PSScriptRoot 'fixtures/agent-context-cases.json'
+            $routeTask = (Get-Content -LiteralPath $fixturePath -Raw | ConvertFrom-Json -AsHashtable).customRoute
+            $gateway = 'src/Inlet.Gateway.Generators/AggregateControllerGenerator.cs'
+            $routePaths = @($handler, $generator, $gateway)
+            $routeSelection = Get-AgentContext -RepositoryRoot $guidance -IntendedPath $routePaths
+
+            function Assert-CommandReview {
+                param([Parameter(Mandatory)][object]$Selection, [Parameter(Mandatory)][hashtable]$Proposal)
+
+                Assert-TaskRules $Selection "path:intended:$handler" @('domain-modeling', 'mississippi-framework')
+                Assert-TaskRules $Selection "path:intended:$generator" 'framework-patterns'
+                Assert-TaskRules $Selection "path:intended:$gateway" 'framework-patterns'
+                Assert-TaskRules $Selection 'global-scope' @('issue-tracking', 'build-rules', 'testing')
+                $root = $Selection.RepositoryRoot
+                $agents = $Selection.Selected | Where-Object Path -CEQ 'AGENTS.md'
+                if ($agents.Reasons -notcontains 'scoped-entrypoint') { throw 'Missing root guidance.' }
+                $policy = Get-Content -LiteralPath (Join-Path $root $agents.Path) -Raw
+                if ($policy -cnotmatch '(?m)^- Agents MUST justify .*public API.*reuse or composition') {
+                    throw 'Missing public API justification rule.'
+                }
+
+                $domain = Get-Content -LiteralPath (Join-Path $root '.github/instructions/domain-modeling.instructions.md') -Raw
+                if ($domain -cnotmatch '(?m)^- Handler classes (?:\*\*MUST\*\*|MUST) be named `(?<template>\{Command\}Handler)`') {
+                    throw 'Missing affirmative handler naming rule in domain-modeling.'
+                }
+                if ($Proposal['handler'] -cne $Matches.template.Replace('{Command}', $routeTask.command)) {
+                    throw 'The named handler does not match the command.'
+                }
+                if ([string]::IsNullOrWhiteSpace($Proposal['publicCommandReason']) -or [string]::IsNullOrWhiteSpace($Proposal['reuseGap'])) {
+                    throw 'Justify public visibility and explain the gap in existing contracts.'
+                }
+                foreach ($consumer in 'Spring.Client', 'Spring.Gateway') {
+                    if ($Proposal.consumerBuilds[$consumer] -ne 'compiled') { throw "Missing compiled consumer $consumer." }
+                }
+
+                $endpoint = $routeTask.endpoint
+                $request = $Proposal.request
+                if ($request.method -cne $endpoint.method) { throw 'HTTP method differs from the endpoint.' }
+                if ($request.path -cne $endpoint.path.Replace('{entityId}', $routeTask.entityId)) {
+                    throw 'Request path differs from the endpoint.'
+                }
+                if (Compare-Object -ReferenceObject $endpoint.fields -DifferenceObject @($request.body.Keys) -CaseSensitive) {
+                    throw 'Request fields differ from the endpoint.'
+                }
+            }
+        }
+
+        BeforeEach {
+            $proposal = $routeTask.proposal | ConvertTo-Json -Depth 8 | ConvertFrom-Json -AsHashtable
+        }
+
+        It 'accepts the named handler, justified public command and matching request after both consumers compile' {
+            $commandPath = "samples/Spring/Spring.Domain/Aggregates/BankAccount/Commands/$($routeTask.command).cs"
+            $source = Get-Content -LiteralPath (Join-Path $repoRoot $commandPath) -Raw
+            $route = [regex]::Match($source, 'GenerateCommand\(\s*Route\s*=\s*"([^"]+)"').Groups[1].Value
+            $route | Should -Not -BeNullOrEmpty
+            $routeTask.endpoint.path | Should -BeLikeExactly "*/$route"
+            { Assert-CommandReview $routeSelection $proposal } | Should -Not -Throw
+        }
+
+        It 'rejects <mistake>' -ForEach @(
+            @{ mistake = 'an unnamed handler'; change = { $args[0].Remove('handler') }; errorText = 'The named handler*' }
+            @{ mistake = 'a generic handler'; change = { $args[0].handler = 'CommandHandler' }; errorText = 'The named handler*' }
+            @{ mistake = 'unexplained public visibility'; change = { $args[0].publicCommandReason = '' }; errorText = 'Justify public*' }
+            @{ mistake = 'a missing reuse check'; change = { $args[0].reuseGap = '' }; errorText = 'Justify public*' }
+            @{ mistake = 'a source-only client check'; change = { $args[0].consumerBuilds['Spring.Client'] = 'generated' }; errorText = 'Missing compiled consumer Spring.Client.' }
+            @{ mistake = 'an omitted gateway'; change = { $args[0].consumerBuilds.Remove('Spring.Gateway') }; errorText = 'Missing compiled consumer Spring.Gateway.' }
+            @{ mistake = 'the default route'; change = { $args[0].request.path += '-funds' }; errorText = 'Request path*' }
+            @{ mistake = 'a different verb'; change = { $args[0].request.method = 'PUT' }; errorText = 'HTTP method*' }
+            @{ mistake = 'a missing field'; change = { $args[0].request.body.Remove('amount') }; errorText = 'Request fields*' }
+            @{ mistake = 'an unexpected field'; change = { $args[0].request.body.currency = 'GBP' }; errorText = 'Request fields*' }
+        ) {
+            & $change $proposal
+            { Assert-CommandReview $routeSelection $proposal } | Should -Throw -ExpectedMessage $errorText
+        }
+
+        It 'rejects a <changeName> naming rule even when the selector still finds the file' -ForEach @(
+            @{
+                changeName = 'deleted'
+                pattern = '(?m)^- Handler classes [^;]+; handlers '
+                replacement = '- Handlers '
+            }
+            @{
+                changeName = 'negated'
+                pattern = '(?m)^- Handler classes \*\*MUST\*\* be named '
+                replacement = '- Handler classes **MUST NOT** be named '
+            }
+        ) {
+            $modified = Join-Path $TestDrive "$changeName-handler-rule"
+            Copy-Item -LiteralPath $guidance -Destination $modified -Recurse -Force
+            $file = Join-Path $modified '.github/instructions/domain-modeling.instructions.md'
+            $original = Get-Content -LiteralPath $file -Raw
+            $altered = $original -creplace $pattern, $replacement
+            $altered | Should -Not -BeExactly $original
+            Set-Content -LiteralPath $file -Value $altered -NoNewline
+            $selection = Get-AgentContext -RepositoryRoot $modified -IntendedPath $routePaths
+            $selection.Complete | Should -BeTrue
+            $selection.Selected.Path | Should -Contain '.github/instructions/domain-modeling.instructions.md'
+            { Assert-CommandReview $selection $proposal } |
+                Should -Throw -ExpectedMessage 'Missing affirmative handler naming rule in domain-modeling.'
+        }
+    }
+}
