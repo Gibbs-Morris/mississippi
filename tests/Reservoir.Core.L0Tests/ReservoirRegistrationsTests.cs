@@ -349,15 +349,11 @@ public sealed class ReservoirRegistrationsTests
         Assert.Equal("AB", first.Reduce(new(), action).Text);
         IRootReducer<TestFeatureState> second = provider.GetRequiredService<IRootReducer<TestFeatureState>>();
         Assert.NotSame(first, second);
-        Assert.Equal(
-            "startAB",
-            second.Reduce(
-                    new()
-                    {
-                        Text = "start",
-                    },
-                    action)
-                .Text);
+        TestFeatureState secondInput = new()
+        {
+            Text = "start",
+        };
+        Assert.Equal("startAB", second.Reduce(secondInput, action).Text);
         AssertTransient<IActionReducer<TestAction, TestFeatureState>>(provider);
         AssertTransient<IActionReducer<TestFeatureState>>(provider);
         AssertTransient<DelegateActionReducer<TestAction, TestFeatureState>>(provider);
