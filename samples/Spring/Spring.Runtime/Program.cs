@@ -80,7 +80,7 @@ builder.AddKeyedAzureBlobServiceClient("grainstate");
 // Gateway mode required for Aspire Cosmos emulator compatibility
 builder.AddAzureCosmosClient(
     "cosmos",
-    configureClientOptions: options =>
+    configureClientOptions: (_, options) =>
     {
         options.ConnectionMode = ConnectionMode.Gateway;
         options.LimitToEndpoint = true;
