@@ -1,10 +1,12 @@
 using System;
-using System.Collections.Immutable;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.Loader;
 
 using Mississippi.DomainModeling.TestHarness.Architecture;
+
+using MississippiTests.Architecture.L0Tests;
 
 
 namespace Mississippi.Architecture.L0Tests;
@@ -18,26 +20,13 @@ namespace Mississippi.Architecture.L0Tests;
 /// </remarks>
 public sealed class AliasAttributeArchitectureTests
 {
-    private static readonly AliasValidationSummary Summary = AliasValidation.AnalyzeAssemblies(
-        LoadFrameworkAssemblies(),
+    private static readonly AliasValidationSummary Summary = AliasAssemblyAudit.Analyze(
+        typeof(AliasAttributeArchitectureTests).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
+            .Where(static attribute => attribute.Value == "ArchitectureFrameworkAssembly")
+            .Select(static attribute => attribute.Key),
+        Directory.EnumerateFiles(AppContext.BaseDirectory, "Mississippi.*.dll"),
+        AssemblyLoadContext.Default.LoadFromAssemblyPath,
         AliasValidationExceptionRegistry.Rules);
-
-    private static ImmutableArray<Assembly> LoadFrameworkAssemblies()
-    {
-        string baseDirectory = AppDomain.CurrentDomain.BaseDirectory;
-        return Directory.GetFiles(baseDirectory, "Mississippi.*.dll")
-            .Where(static path => !path.Contains(".Tests.", StringComparison.Ordinal))
-            .Where(static path => !path.Contains(".L0Tests.", StringComparison.Ordinal))
-            .Where(static path => !path.Contains(".L1Tests.", StringComparison.Ordinal))
-            .Where(static path => !path.Contains(".L2Tests.", StringComparison.Ordinal))
-            .Where(static path => !path.Contains(".L3Tests.", StringComparison.Ordinal))
-            .Where(static path => !path.Contains(".L4Tests.", StringComparison.Ordinal))
-            .Where(static path => !path.Contains("Testing.Utilities", StringComparison.Ordinal))
-            .Select(Assembly.LoadFrom)
-            .DistinctBy(static assembly => assembly.FullName, StringComparer.Ordinal)
-            .OrderBy(static assembly => assembly.GetName().Name, StringComparer.Ordinal)
-            .ToImmutableArray();
-    }
 
     /// <summary>
     ///     Verifies that the centralized exception registry is valid for framework assemblies.
