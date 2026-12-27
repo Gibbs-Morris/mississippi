@@ -3,6 +3,15 @@
         <Description>Architecture tests for project layering, naming, access control, dependency injection, logging, and Orleans serialization conventions.</Description>
     </PropertyGroup>
 
+    <!-- Collect source projects during the build so IDE tools do not treat them as linked test files. -->
+    <Target Name="RecordArchitectureFrameworkAssemblies" BeforeTargets="GetAssemblyAttributes">
+        <ItemGroup>
+            <_FrameworkProject Include="..\..\src\**\*.csproj" Exclude="..\..\src\**\bin\**;..\..\src\**\obj\**" />
+            <AssemblyMetadata Include="@(_FrameworkProject->'Mississippi.%(Filename).dll')" Value="ArchitectureFrameworkAssembly" />
+            <_FrameworkProject Remove="@(_FrameworkProject)" />
+        </ItemGroup>
+    </Target>
+
     <!-- Reference all src projects to include them in architecture analysis -->
     <ItemGroup>
         <ProjectReference Include="..\..\src\DomainModeling.TestHarness\DomainModeling.TestHarness.csproj" />
@@ -29,6 +38,7 @@
         <ProjectReference Include="..\..\src\Brooks.Serialization.Abstractions\Brooks.Serialization.Abstractions.csproj" />
         <ProjectReference Include="..\..\src\Brooks.Serialization.Json\Brooks.Serialization.Json.csproj" />
         <ProjectReference Include="..\..\src\Tributary.Runtime.Storage.Cosmos\Tributary.Runtime.Storage.Cosmos.csproj" />
+        <ProjectReference Include="..\..\src\Inlet.Abstractions\Inlet.Abstractions.csproj" />
         <ProjectReference Include="..\..\src\Inlet.Client\Inlet.Client.csproj" />
         <ProjectReference Include="..\..\src\Inlet.Runtime\Inlet.Runtime.csproj" />
         <ProjectReference Include="..\..\src\Inlet.Gateway\Inlet.Gateway.csproj" />
