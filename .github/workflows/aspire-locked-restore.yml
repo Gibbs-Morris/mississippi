@@ -88,6 +88,17 @@ jobs:
             exit 1
           }
 
+      - name: Prepare pinned Aspire CLI and bundle
+        id: aspire
+        shell: pwsh
+        run: |
+          Set-StrictMode -Version Latest
+          $ErrorActionPreference = 'Stop'
+          Import-Module ./eng/src/agent-scripts/RepositoryAutomation.psm1 -Force
+          $tools = Initialize-RepositoryAspire -RepoRoot $env:GITHUB_WORKSPACE -ForGitHubActions
+          "dcp_directory=$($tools.DcpDirectory)", "dashboard_path=$($tools.DashboardPath)" |
+            Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+
       - name: Build representative AppHost
         shell: pwsh
         run: |
@@ -97,42 +108,16 @@ jobs:
             exit $LASTEXITCODE
           }
 
-      - name: Install matching Aspire CLI
-        shell: pwsh
-        run: |
-          [xml]$packages = Get-Content -LiteralPath "Directory.Packages.props" -Raw
-          $aspireVersion = ($packages.Project.ItemGroup.PackageVersion |
-            Where-Object { $_.Include -eq "Aspire.Hosting.AppHost" } |
-            Select-Object -First 1).Version
-          if ([string]::IsNullOrWhiteSpace($aspireVersion)) {
-            throw "Unable to determine the Aspire package version from Directory.Packages.props."
-          }
-
-          $toolPath = Join-Path $env:RUNNER_TEMP "aspire-cli"
-          New-Item -ItemType Directory -Path $toolPath -Force | Out-Null
-          dotnet tool install --tool-path $toolPath Aspire.Cli --version $aspireVersion
-          if ($LASTEXITCODE -ne 0) {
-            exit $LASTEXITCODE
-          }
-
-          $toolPath | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
-          $aspireExecutable = if ($IsWindows) {
-            Join-Path $toolPath "aspire.cmd"
-          } else {
-            Join-Path $toolPath "aspire"
-          }
-          & $aspireExecutable --version
-          if ($LASTEXITCODE -ne 0) {
-            exit $LASTEXITCODE
-          }
-
       - name: Smoke-start and stop representative AppHost
         shell: pwsh
+        env:
+          ASPIRE_DCP_PATH: ${{ steps.aspire.outputs.dcp_directory }}
+          ASPIRE_DASHBOARD_PATH: ${{ steps.aspire.outputs.dashboard_path }}
         run: |
           $appHost = Join-Path $env:GITHUB_WORKSPACE "tests/Aqueduct.Gateway.L2Tests.AppHost/Aqueduct.Gateway.L2Tests.AppHost.csproj"
           $started = $false
           try {
-            $output = @(aspire run --apphost $appHost --detach --format Json --no-build --non-interactive 2>&1)
+            $output = @(& $env:AspireCliPath run --apphost $appHost --detach --format Json --no-build --non-interactive 2>&1)
             $startExitCode = $LASTEXITCODE
             $output | ForEach-Object { Write-Host $_ }
             if ($startExitCode -ne 0) {
@@ -163,7 +148,7 @@ jobs:
             }
           }
           finally {
-            $stopOutput = @(aspire stop --apphost $appHost --non-interactive 2>&1)
+            $stopOutput = @(& $env:AspireCliPath stop --apphost $appHost --non-interactive 2>&1)
             $stopExitCode = $LASTEXITCODE
             $stopOutput | ForEach-Object { Write-Host $_ }
             if ($started -and $stopExitCode -ne 0) {

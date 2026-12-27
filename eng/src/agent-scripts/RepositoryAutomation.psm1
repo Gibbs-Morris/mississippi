@@ -3218,6 +3218,93 @@ function Get-PrReadinessReport { # NOSONAR - readiness reporting intentionally e
     }
 }
 
+function Get-PinnedAspireVersion {
+    [CmdletBinding()]
+    param([string]$RepoRoot = (Get-RepositoryRoot))
+
+    [xml]$packages = Get-Content -LiteralPath (Join-Path $RepoRoot 'Directory.Packages.props') -Raw
+    $pins = $packages.SelectNodes('/Project/ItemGroup/PackageVersion[@Include="Aspire.Hosting.AppHost"]')
+    if ($pins.Count -ne 1 -or $pins[0].GetAttribute('Version') -notmatch '^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$') {
+        throw 'Expected one pinned Aspire.Hosting.AppHost version in Directory.Packages.props.'
+    }
+    return $pins[0].GetAttribute('Version')
+}
+
+function Assert-AspireBundleExecutable {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$Path)
+
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf) -or (Get-Item -LiteralPath $Path).Length -eq 0) {
+        throw "Missing or empty Aspire bundle executable at $Path."
+    }
+    if (-not $IsWindows) {
+        # Check the current runner's access without starting the executable.
+        $null = Invoke-RepositoryProcess -FilePath test -Arguments @('-x', $Path) -ErrorMessage "Aspire bundle file is not executable: $Path."
+    }
+}
+
+function Initialize-RepositoryAspire {
+    [CmdletBinding()]
+    param(
+        [string]$RepoRoot = (Get-RepositoryRoot),
+        [ValidatePattern('^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$')]
+        [string]$Version = (Get-PinnedAspireVersion -RepoRoot $RepoRoot),
+        [switch]$ForGitHubActions
+    )
+
+    $timer = [System.Diagnostics.Stopwatch]::StartNew()
+    $tools = Join-Path (Resolve-Path -LiteralPath $RepoRoot).Path 'artifacts/tools'
+    $toolPath = Join-Path $tools "aspire-$Version"
+    $cli = Join-Path $toolPath $(if ($IsWindows) { 'aspire.cmd' } else { 'aspire' })
+    # Keep the machine-specific bundle links and CLI state out of the cached tool directory.
+    $aspireHome = Join-Path $tools "aspire-home-$Version"
+    $bundle = Join-Path $aspireHome 'bundle'
+    $previousHome = $env:ASPIRE_HOME
+    try {
+        $env:ASPIRE_HOME = $aspireHome
+        if (-not (Test-Path -LiteralPath $cli -PathType Leaf)) {
+            Invoke-RepositoryProcess -FilePath dotnet -Arguments @('tool', 'install', 'Aspire.Cli', '--version', $Version, '--tool-path', $toolPath) | Out-Host
+        }
+        $installed = (Invoke-RepositoryProcess -FilePath $cli -Arguments @('--version') | Out-String).Trim()
+        if ($installed.Split('+')[0] -cne $Version) { throw "Expected Aspire CLI $Version; found $installed at $cli." }
+
+        # Aspire validates the extracted layout through ASPIRE_HOME, including on warm runs.
+        Invoke-RepositoryProcess -FilePath $cli -Arguments @('setup', '--install-path', $aspireHome, '--non-interactive') | Out-Host
+        $marker = Join-Path $aspireHome '.aspire-bundle-version'
+        if (-not (Test-Path -LiteralPath $marker -PathType Leaf) -or
+            ([string](Get-Content -LiteralPath $marker -Raw)).Trim().Split('|')[0] -cne $installed) {
+            throw "Missing or mismatched Aspire bundle for $installed at $marker."
+        }
+        $suffix = if ($IsWindows) { '.exe' } else { '' }
+        $dcpDirectory = Join-Path $bundle 'dcp'
+        $dcpPath = Join-Path $dcpDirectory "dcp$suffix"
+        $dashboardPath = Join-Path $bundle "dashboard/Aspire.Dashboard$suffix"
+        Assert-AspireBundleExecutable -Path $dcpPath
+        Assert-AspireBundleExecutable -Path $dashboardPath
+    }
+    catch {
+        throw "Aspire $Version setup failed. $($_.Exception.Message)"
+    }
+    finally {
+        $env:ASPIRE_HOME = $previousHome
+    }
+
+    if ($ForGitHubActions) {
+        $toolPath | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+        "AspireCliPath=$cli", "AspireCliBundlePath=$bundle", "ASPIRE_HOME=$aspireHome" |
+            Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+    }
+    Write-Information -InformationAction Continue -MessageData "Verified Aspire CLI and bundle $installed in $($timer.ElapsedMilliseconds) ms at $bundle."
+    return [pscustomobject]@{
+        ToolPath = $toolPath
+        CliPath = $cli
+        BundlePath = $bundle
+        AspireHome = $aspireHome
+        DcpDirectory = $dcpDirectory
+        DashboardPath = $dashboardPath
+    }
+}
+
 function Invoke-SpringValidation { # NOSONAR - Spring validation intentionally coordinates prerequisites, build, browser, and artifact phases.
     [CmdletBinding()]
     param(
@@ -3247,6 +3334,9 @@ function Invoke-SpringValidation { # NOSONAR - Spring validation intentionally c
     $summary = [ordered]@{ schemaVersion = 1; status = 'FAIL'; phase = 'selection'; testLevel = $TestLevel; suite = $Suite; project = $project; passed = 0; artifacts = $runDirectory; error = $null }
     $timer = [System.Diagnostics.Stopwatch]::StartNew()
     $previousPath = $env:PATH
+    $previousAspireHome = $env:ASPIRE_HOME
+    $previousCliPath = $env:AspireCliPath
+    $previousBundlePath = $env:AspireCliBundlePath
     $previousArtifacts = $env:SPRING_TEST_ARTIFACTS
     $previousBrowsers = $env:PLAYWRIGHT_BROWSERS_PATH
     Push-Location $RepoRoot
@@ -3260,9 +3350,7 @@ function Invoke-SpringValidation { # NOSONAR - Spring validation intentionally c
         $dockerOs = (Invoke-RepositoryProcess -FilePath docker -Arguments @('info', '--format', '{{.OSType}}') `
             -ErrorMessage 'Start Docker with Linux containers and grant this user access to its daemon.' | Out-String).Trim()
         if ($dockerOs -ne 'linux') { throw 'Spring requires Docker running Linux containers.' }
-        [xml]$packages = Get-Content -LiteralPath (Join-Path $RepoRoot 'Directory.Packages.props') -Raw
-        $aspireVersion = ($packages.Project.ItemGroup.PackageVersion | Where-Object Include -eq 'Aspire.Hosting.AppHost').Version
-        if ([string]::IsNullOrWhiteSpace($aspireVersion)) { throw 'Aspire.Hosting.AppHost version is missing from Directory.Packages.props.' }
+        $aspireVersion = Get-PinnedAspireVersion -RepoRoot $RepoRoot
         $summary.aspireVersion = $aspireVersion
         if ($Doctor) {
             $summary.status = 'READY'
@@ -3270,14 +3358,11 @@ function Invoke-SpringValidation { # NOSONAR - Spring validation intentionally c
         }
 
         $summary.phase = 'tooling'
-        $toolPath = Join-Path $RepoRoot "artifacts/tools/aspire-$aspireVersion"
-        $aspire = Join-Path $toolPath $(if ($IsWindows) { 'aspire.cmd' } else { 'aspire' })
-        if (-not (Test-Path -LiteralPath $aspire -PathType Leaf)) {
-            Invoke-RepositoryProcess -FilePath dotnet -Arguments @('tool', 'install', 'Aspire.Cli', '--version', $aspireVersion, '--tool-path', $toolPath)
-        }
-        $env:PATH = $toolPath + [System.IO.Path]::PathSeparator + $previousPath
-        $installedVersion = (Invoke-RepositoryProcess -FilePath $aspire -Arguments @('--version') | Out-String).Trim()
-        if ($installedVersion.Split('+')[0] -ne $aspireVersion) { throw "Expected Aspire CLI $aspireVersion; found $installedVersion." }
+        $aspire = Initialize-RepositoryAspire -RepoRoot $RepoRoot -Version $aspireVersion
+        $env:PATH = $aspire.ToolPath + [System.IO.Path]::PathSeparator + $previousPath
+        $env:ASPIRE_HOME = $aspire.AspireHome
+        $env:AspireCliPath = $aspire.CliPath
+        $env:AspireCliBundlePath = $aspire.BundlePath
         $summary.phase = 'restore'
         Invoke-RepositoryProcess -FilePath dotnet -Arguments @('restore', $project, '--locked-mode') |
             Tee-Object -FilePath (Join-Path $runDirectory 'restore.log') | Out-Host
@@ -3307,6 +3392,9 @@ function Invoke-SpringValidation { # NOSONAR - Spring validation intentionally c
     }
     finally {
         $env:PATH = $previousPath
+        $env:ASPIRE_HOME = $previousAspireHome
+        $env:AspireCliPath = $previousCliPath
+        $env:AspireCliBundlePath = $previousBundlePath
         $env:SPRING_TEST_ARTIFACTS = $previousArtifacts
         $env:PLAYWRIGHT_BROWSERS_PATH = $previousBrowsers
         Pop-Location
@@ -3321,7 +3409,7 @@ function Invoke-SpringValidation { # NOSONAR - Spring validation intentionally c
 }
 
 Export-ModuleMember -Function Get-RepositoryRoot, Resolve-RepositoryExecutionPath, Get-RepositoryExecutionLeasePath, Enter-RepositoryExecutionLease, Exit-RepositoryExecutionLease, Invoke-RepositoryProcess, Write-AutomationBanner, Invoke-AutomationStep, Invoke-DotnetToolRestore, Invoke-SolutionRestore, Invoke-SolutionBuild, New-AutomationRunDirectory, Invoke-SolutionTests, Invoke-SlnGeneration, Invoke-ReSharperCleanup, Get-TestProjects, Read-MutationReport, Get-MutationReportPath, Invoke-StrykerMutationTestPerProject, Invoke-StrykerMutationTest, Invoke-MississippiSolutionBuild, Invoke-SampleSolutionBuild, Invoke-FinalSolutionsBuild, Invoke-MississippiSolutionUnitTests, Invoke-SampleSolutionUnitTests, Invoke-MississippiSolutionCleanup, Invoke-SampleSolutionCleanup, Invoke-MississippiSolutionMutationTests, Invoke-SolutionsPipeline, Invoke-SpringValidation, Get-PrReadinessGhJson, Get-PrReadinessExpectedCheckPatterns, Get-PrReadinessSnapshot, Get-PrReadinessReport
-Export-ModuleMember -Function Get-RepositoryRoot, Resolve-RepositoryExecutionPath, Get-RepositoryExecutionLeasePath, Enter-RepositoryExecutionLease, Exit-RepositoryExecutionLease, Invoke-RepositoryProcess, Write-AutomationBanner, Invoke-AutomationStep, Invoke-DotnetToolRestore, Invoke-SolutionRestore, Invoke-SolutionBuild, New-AutomationRunDirectory, Invoke-SolutionTests, Invoke-SlnGeneration, Invoke-ReSharperCleanup, Get-TestProjects, Read-MutationReport, Get-MutationReportPath, Invoke-StrykerMutationTestPerProject, Invoke-StrykerMutationTest, Invoke-MississippiSolutionBuild, Invoke-SampleSolutionBuild, Invoke-FinalSolutionsBuild, Invoke-MississippiSolutionUnitTests, Invoke-SampleSolutionUnitTests, Invoke-MississippiSolutionCleanup, Invoke-SampleSolutionCleanup, Invoke-MississippiSolutionMutationTests, Invoke-SolutionsPipeline, Invoke-SpringValidation, Get-ValidationSourceFingerprint, New-ValidationEvidenceRun, Complete-ValidationEvidenceRun, Write-ValidationEvidence, Test-ValidationEvidence, Get-PrReadinessGhJson, Get-PrReadinessExpectedCheckPatterns, Get-PrReadinessSnapshot, Get-PrReadinessReport
+Export-ModuleMember -Function Get-RepositoryRoot, Resolve-RepositoryExecutionPath, Get-RepositoryExecutionLeasePath, Enter-RepositoryExecutionLease, Exit-RepositoryExecutionLease, Invoke-RepositoryProcess, Write-AutomationBanner, Invoke-AutomationStep, Invoke-DotnetToolRestore, Invoke-SolutionRestore, Invoke-SolutionBuild, New-AutomationRunDirectory, Invoke-SolutionTests, Invoke-SlnGeneration, Invoke-ReSharperCleanup, Get-TestProjects, Read-MutationReport, Get-MutationReportPath, Invoke-StrykerMutationTestPerProject, Invoke-StrykerMutationTest, Invoke-MississippiSolutionBuild, Invoke-SampleSolutionBuild, Invoke-FinalSolutionsBuild, Invoke-MississippiSolutionUnitTests, Invoke-SampleSolutionUnitTests, Invoke-MississippiSolutionCleanup, Invoke-SampleSolutionCleanup, Invoke-MississippiSolutionMutationTests, Invoke-SolutionsPipeline, Invoke-SpringValidation, Get-ValidationSourceFingerprint, New-ValidationEvidenceRun, Complete-ValidationEvidenceRun, Write-ValidationEvidence, Test-ValidationEvidence, Get-PinnedAspireVersion, Initialize-RepositoryAspire, Get-PrReadinessGhJson, Get-PrReadinessExpectedCheckPatterns, Get-PrReadinessSnapshot, Get-PrReadinessReport
 
 
 

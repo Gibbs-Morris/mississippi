@@ -60,17 +60,187 @@ Describe 'Spring test project boundaries' {
     }
 }
 
+Describe 'Aspire validation workflow order' {
+    It 'prepares pinned tools before the first build in <Workflow>' -ForEach @(
+        @{ Workflow = 'mississippi-validation' }
+        @{ Workflow = 'samples-validation' }
+        @{ Workflow = 'aspire-locked-restore' }
+    ) {
+        $yaml = Get-Content -LiteralPath (Join-Path $PSScriptRoot "../../../.github/workflows/$Workflow.yml") -Raw
+        $setup = [regex]::Match($yaml, '(?m)^\s*(?:\$tools = )?Initialize-RepositoryAspire .*?-ForGitHubActions')
+        $build = [regex]::Match($yaml, '(?m)^\s*(Invoke-SolutionBuild|dotnet build)\s')
+        $setup.Success | Should -BeTrue
+        $build.Success | Should -BeTrue
+        $restore = $yaml.IndexOf('--locked-mode')
+        $restore | Should -BeGreaterThan 0
+        $restore | Should -BeLessThan $build.Index
+        $setup.Index | Should -BeLessThan $build.Index
+        if ($Workflow -eq 'aspire-locked-restore') {
+            $smoke = $yaml -split '(?m)^      - name: ' | Where-Object { $_ -match 'AspireCliPath run --apphost' }
+            $yaml | Should -Match 'id: aspire'
+            $yaml | Should -Match ([regex]::Escape('dcp_directory=$($tools.DcpDirectory)'))
+            $yaml | Should -Match ([regex]::Escape('dashboard_path=$($tools.DashboardPath)'))
+            $smoke | Should -Match ([regex]::Escape('ASPIRE_DCP_PATH: ${{ steps.aspire.outputs.dcp_directory }}'))
+            $smoke | Should -Match ([regex]::Escape('ASPIRE_DASHBOARD_PATH: ${{ steps.aspire.outputs.dashboard_path }}'))
+            $smoke | Should -Match 'AspireCliPath run --apphost .*--no-build'
+            $yaml | Should -Match 'AspireCliPath stop --apphost'
+        }
+        else {
+            $cache = $yaml.IndexOf('id: aspire')
+            $cache | Should -BeGreaterThan 0
+            $cache | Should -BeLessThan $setup.Index
+            $setup.Value | Should -Match '-Version \$env:ASPIRE_VERSION'
+            foreach ($level in @('L0Tests', 'L1Tests', 'L2Tests')) {
+                $yaml.IndexOf("-TestLevels $level") | Should -BeGreaterThan $build.Index
+            }
+            if ($Workflow -eq 'samples-validation') {
+                $yaml.IndexOf('./test-spring.ps1 -TestLevel L3') | Should -BeGreaterThan $build.Index
+            }
+        }
+    }
+}
+
 Describe 'Spring validation' {
     InModuleScope RepositoryAutomation {
+        BeforeAll {
+            $nativeProcess = (Get-Command Invoke-RepositoryProcess).ScriptBlock
+
+            function New-TestAspireExecutable([string]$Path) {
+                $null = New-Item -Path $Path -ItemType File -Value 'binary' -Force
+                if (-not $IsWindows) {
+                    [IO.File]::SetUnixFileMode($Path, [IO.File]::GetUnixFileMode($Path) -bor [IO.UnixFileMode]::UserExecute)
+                }
+            }
+        }
+
         BeforeEach {
             $repo = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
             $null = New-Item -ItemType Directory -Path $repo
-            '<Project><ItemGroup><PackageVersion Include="Aspire.Hosting.AppHost" Version="13.5.3" /></ItemGroup></Project>' |
+            '<Project><ItemGroup><PackageVersion Include="Aspire.Hosting.AppHost" Version="17.0.2" /></ItemGroup></Project>' |
                 Set-Content (Join-Path $repo 'Directory.Packages.props')
+            $toolPath = Join-Path $repo 'artifacts/tools/aspire-17.0.2'
+            $cli = Join-Path $toolPath $(if ($IsWindows) { 'aspire.cmd' } else { 'aspire' })
+            $aspireHome = Join-Path $repo 'artifacts/tools/aspire-home-17.0.2'
+            $bundle = Join-Path $aspireHome 'bundle'
+            $suffix = if ($IsWindows) { '.exe' } else { '' }
+            $dcp = Join-Path $bundle "dcp/dcp$suffix"
+            $dashboard = Join-Path $bundle "dashboard/Aspire.Dashboard$suffix"
+            $marker = Join-Path $aspireHome '.aspire-bundle-version'
+            Mock Invoke-RepositoryProcess {
+                $null = New-Item -Path $cli -ItemType File -Force
+            } -ParameterFilter { $FilePath -eq 'dotnet' -and $Arguments[0] -eq 'tool' }
+            Mock Invoke-RepositoryProcess {
+                $env:ASPIRE_HOME | Should -BeExactly $aspireHome
+                New-TestAspireExecutable $dcp
+                New-TestAspireExecutable $dashboard
+                Set-Content -LiteralPath $marker -Value '17.0.2+test|100|123'
+            } -ParameterFilter { $FilePath -eq $cli -and $Arguments[0] -eq 'setup' }
+            Mock Invoke-RepositoryProcess {
+                & $nativeProcess -FilePath $FilePath -Arguments $Arguments -ErrorMessage $ErrorMessage
+            } -ParameterFilter { $FilePath -eq 'test' }
             Mock Invoke-RepositoryProcess {
                 if ($FilePath -eq 'docker') { return 'linux' }
-                if ($Arguments[0] -eq '--version') { return $(if ($FilePath -eq 'dotnet') { '10.0.400' } else { '13.5.3+test' }) }
+                if ($Arguments[0] -eq '--version') { return $(if ($FilePath -eq 'dotnet') { '11.0.101' } else { '17.0.2+test' }) }
             }
+        }
+
+        It 'prepares the pinned tool once and verifies the CLI and bundle on cold and warm runs' {
+            $oldHome = $env:ASPIRE_HOME
+            $oldEnv = $env:GITHUB_ENV
+            $oldPath = $env:GITHUB_PATH
+            try {
+                $env:GITHUB_ENV = Join-Path $repo 'github-env'
+                $env:GITHUB_PATH = Join-Path $repo 'github-path'
+                $cold = Initialize-RepositoryAspire -RepoRoot $repo -ForGitHubActions
+                $warm = Initialize-RepositoryAspire -RepoRoot $repo
+                @($cold) | Should -HaveCount 1
+                @($warm) | Should -HaveCount 1
+                $warm.CliPath | Should -BeExactly $cli
+                $cold.CliPath | Should -BeExactly $warm.CliPath
+                $cold.BundlePath | Should -BeExactly $warm.BundlePath
+                $warm.BundlePath | Should -BeExactly $bundle
+                foreach ($tools in @($cold, $warm)) {
+                    $tools.DcpDirectory | Should -BeExactly (Split-Path -Parent $dcp)
+                    $tools.DashboardPath | Should -BeExactly $dashboard
+                }
+                $env:ASPIRE_HOME | Should -Be $oldHome
+                Get-Content -LiteralPath $env:GITHUB_PATH | Should -BeExactly $toolPath
+                $settings = Get-Content -LiteralPath $env:GITHUB_ENV
+                $settings | Should -Contain "AspireCliPath=$cli"
+                $settings | Should -Contain "AspireCliBundlePath=$bundle"
+                $settings | Should -Contain "ASPIRE_HOME=$aspireHome"
+                $settings | Should -HaveCount 3
+                Should -Invoke Invoke-RepositoryProcess -Times 1 -Exactly -ParameterFilter {
+                    $FilePath -eq 'dotnet' -and ($Arguments -join ' ') -eq "tool install Aspire.Cli --version 17.0.2 --tool-path $toolPath"
+                }
+                Should -Invoke Invoke-RepositoryProcess -Times 2 -Exactly -ParameterFilter {
+                    $FilePath -eq $cli -and $Arguments[0] -eq '--version'
+                }
+                Should -Invoke Invoke-RepositoryProcess -Times 2 -Exactly -ParameterFilter {
+                    $FilePath -eq $cli -and ($Arguments -join ' ') -eq "setup --install-path $aspireHome --non-interactive"
+                }
+            }
+            finally {
+                $env:GITHUB_ENV = $oldEnv
+                $env:GITHUB_PATH = $oldPath
+            }
+        }
+
+        It 'rejects a warm bundle with a nonexecutable <Asset> on Unix' -Skip:$IsWindows -ForEach @(
+            @{ Asset = 'DCP' }
+            @{ Asset = 'dashboard' }
+        ) {
+            $null = Initialize-RepositoryAspire -RepoRoot $repo
+            $path = if ($Asset -eq 'DCP') { $dcp } else { $dashboard }
+            [IO.File]::SetUnixFileMode($path, [IO.UnixFileMode]::UserRead -bor [IO.UnixFileMode]::UserWrite)
+            (Get-Item -LiteralPath $path).Length | Should -BeGreaterThan 0
+            # Simulate a successful warm setup that leaves the cached file unchanged.
+            Mock Invoke-RepositoryProcess {} -ParameterFilter { $Arguments[0] -eq 'setup' }
+            { Initialize-RepositoryAspire -RepoRoot $repo } | Should -Throw "*not executable: $path*"
+            Should -Invoke Invoke-RepositoryProcess -Times 1 -Exactly -ParameterFilter { $Arguments[0] -eq 'tool' }
+        }
+
+        It 'rejects absent, duplicate or unpinned versions before installing' {
+            $pin = '<PackageVersion Include="Aspire.Hosting.AppHost" Version="17.0.2" />'
+            foreach ($entry in @('', ($pin + $pin), $pin.Replace('17.0.2', '17.*'))) {
+                "<Project><ItemGroup>$entry</ItemGroup></Project>" | Set-Content (Join-Path $repo 'Directory.Packages.props')
+                { Initialize-RepositoryAspire -RepoRoot $repo } | Should -Throw '*one pinned Aspire.Hosting.AppHost version*'
+            }
+            Should -Invoke Invoke-RepositoryProcess -Times 0
+        }
+
+        It 'stops before restore and build if <Problem> despite a cached CLI' -ForEach @(
+            @{ Problem = 'setup fails'; ErrorPattern = '*setup failed*exit code 6*' }
+            @{ Problem = 'the bundle is missing'; ErrorPattern = '*Missing or mismatched Aspire bundle*' }
+            @{ Problem = 'the marker is stale'; ErrorPattern = '*Missing or mismatched Aspire bundle*' }
+            @{ Problem = 'DCP is missing'; ErrorPattern = '*bundle executable*dcp*' }
+            @{ Problem = 'the dashboard is empty'; ErrorPattern = '*bundle executable*Aspire.Dashboard*' }
+        ) {
+            $null = New-Item -Path $cli -ItemType File -Force
+            if ($Problem -ne 'the bundle is missing') {
+                $null = New-Item -Path $dashboard -ItemType File -Force
+                if ($Problem -ne 'DCP is missing') { New-TestAspireExecutable $dcp }
+                if ($Problem -ne 'the dashboard is empty') { New-TestAspireExecutable $dashboard }
+                $version = if ($Problem -eq 'the marker is stale') { '17.0.1' } else { '17.0.2+test' }
+                Set-Content -LiteralPath $marker -Value "$version|100|123"
+            }
+            $oldHome = $env:ASPIRE_HOME
+            Mock Invoke-RepositoryProcess {
+                if ($Problem -eq 'setup fails') {
+                    # Exercise the real native exit-code handling while keeping Aspire offline.
+                    & $nativeProcess -FilePath pwsh -Arguments @('-NoProfile', '-Command', 'exit 6')
+                }
+            } -ParameterFilter { $Arguments[0] -eq 'setup' }
+            Mock Invoke-SolutionBuild {}
+            { Invoke-SpringValidation -RepoRoot $repo } | Should -Throw $ErrorPattern
+            $result = Get-Content (Get-ChildItem $repo -Recurse -Filter summary.json).FullName -Raw | ConvertFrom-Json
+            $result.status | Should -Be FAIL
+            $result.phase | Should -Be tooling
+            $result.error | Should -BeLike $ErrorPattern
+            $result.passed | Should -Be 0
+            $env:ASPIRE_HOME | Should -Be $oldHome
+            Should -Invoke Invoke-SolutionBuild -Times 0
+            Should -Invoke Invoke-RepositoryProcess -Times 0 -ParameterFilter { $Arguments[0] -in @('tool', 'restore', 'test') }
         }
 
         It 'checks prerequisites without building, installing, or launching anything' {
@@ -109,7 +279,16 @@ Describe 'Spring validation' {
         It 'stops on a failed build and restores process environment' {
             $originalPath = $env:PATH
             $originalArtifacts = $env:SPRING_TEST_ARTIFACTS
-            Mock Invoke-SolutionBuild { throw 'Build failed' }
+            $oldCli = $env:AspireCliPath
+            $oldBundle = $env:AspireCliBundlePath
+            $oldHome = $env:ASPIRE_HOME
+            Mock Invoke-SolutionBuild {
+                $env:AspireCliPath | Should -BeExactly $cli
+                $env:AspireCliBundlePath | Should -BeExactly $bundle
+                $env:ASPIRE_HOME | Should -BeExactly $aspireHome
+                Test-Path -LiteralPath $marker | Should -BeTrue
+                throw 'Build failed'
+            }
             { Invoke-SpringValidation -RepoRoot $repo } | Should -Throw '*Build failed*'
             $result = Get-Content (Get-ChildItem $repo -Recurse -Filter summary.json).FullName -Raw | ConvertFrom-Json
             $result.phase | Should -Be build
@@ -117,12 +296,17 @@ Describe 'Spring validation' {
             Should -Invoke Invoke-RepositoryProcess -Times 0 -ParameterFilter { $Arguments[0] -eq 'test' }
             $env:PATH | Should -BeExactly $originalPath
             $env:SPRING_TEST_ARTIFACTS | Should -BeExactly $originalArtifacts
+            $env:AspireCliPath | Should -Be $oldCli
+            $env:AspireCliBundlePath | Should -Be $oldBundle
+            $env:ASPIRE_HOME | Should -Be $oldHome
         }
 
         It 'rejects a mismatched cached Aspire CLI before building' {
-            Mock Invoke-RepositoryProcess { '13.0.2' } -ParameterFilter { $FilePath -like '*aspire*' }
+            $null = New-Item -Path $cli -ItemType File -Force
+            Mock Invoke-RepositoryProcess { '17.0.1' } -ParameterFilter { $FilePath -like '*aspire*' }
             Mock Invoke-SolutionBuild {}
-            { Invoke-SpringValidation -RepoRoot $repo } | Should -Throw '*Expected Aspire CLI 13.5.3*'
+            { Invoke-SpringValidation -RepoRoot $repo } | Should -Throw '*Expected Aspire CLI 17.0.2*found 17.0.1*'
+            Should -Invoke Invoke-RepositoryProcess -Times 0 -ParameterFilter { $Arguments[0] -in @('tool', 'setup', 'restore', 'test') }
             Should -Invoke Invoke-SolutionBuild -Times 0
         }
 
@@ -142,7 +326,7 @@ Describe 'Spring validation' {
             Mock Invoke-SolutionBuild {}
             Mock Invoke-RepositoryProcess {
                 if ($FilePath -eq 'docker') { return 'linux' }
-                if ($Arguments[0] -eq '--version') { return $(if ($FilePath -eq 'dotnet') { '10.0.400' } else { '13.5.3+test' }) }
+                if ($Arguments[0] -eq '--version') { return $(if ($FilePath -eq 'dotnet') { '11.0.101' } else { '17.0.2+test' }) }
                 if ($Arguments[0] -eq 'msbuild') { return Join-Path (Split-Path $Arguments[1]) 'bin' }
                 if ($Arguments[0] -eq 'test') {
                     $directory = $Arguments[[array]::IndexOf($Arguments, '--results-directory') + 1]
