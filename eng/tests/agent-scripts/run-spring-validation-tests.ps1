@@ -4,7 +4,8 @@ param([switch]$PassThru)
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
-Import-Module Pester -RequiredVersion 6.3.0 -Force
+. (Join-Path $PSScriptRoot '../../src/agent-scripts/RepositoryPester.ps1')
+Import-Module -Name (Resolve-RepositoryPesterManifest -RequiredVersion 6.3.0) -ErrorAction Stop
 $result = Invoke-Pester -Path (Join-Path $PSScriptRoot 'SpringValidation.Tests.ps1') -PassThru
 if ($result.PassedCount -eq 0) { throw 'Spring validation runner did not execute any passing tests.' }
 if ($PassThru) { return $result }
