@@ -46,6 +46,28 @@ internal sealed record RegistrationRoot(
         return roots.Select(root => root.FindViolation(assemblies)).OfType<string>().ToArray();
     }
 
+    private bool CanAcceptCall(
+        MethodInfo method
+    )
+    {
+        if ((method.Name != Operation) ||
+            (method.GetGenericArguments().Length != Arity) ||
+            !method.IsDefined(typeof(ExtensionAttribute), false))
+        {
+            return false;
+        }
+
+        ParameterInfo[] parameters = method.GetParameters();
+        if ((parameters.Length < SuppliedParameterCount) ||
+            (parameters[0].ParameterType != Receiver) ||
+            (Argument is not null && (parameters[1].ParameterType != Argument)))
+        {
+            return false;
+        }
+
+        return parameters.Skip(SuppliedParameterCount).All(parameter => parameter.IsOptional);
+    }
+
     private string? FindViolation(
         IReadOnlyCollection<Assembly> assemblies
     )
@@ -73,31 +95,20 @@ internal sealed record RegistrationRoot(
         }
 
         const BindingFlags Flags = BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly;
-        return root.GetMethods(Flags).Any(Matches)
+
+        // With identical supplied parameter types, an exact overload beats those needing defaults.
+        // Check the return type only after selecting the overload.
+        MethodInfo[] applicable = root.GetMethods(Flags).Where(CanAcceptCall).ToArray();
+        MethodInfo[] exact = applicable.Where(method => method.GetParameters().Length == SuppliedParameterCount)
+            .ToArray();
+        MethodInfo[] candidates = exact.Length == 0 ? applicable : exact;
+        if (candidates.Length > 1)
+        {
+            return $"{call} is ambiguous between public static extension methods.";
+        }
+
+        return (candidates.Length == 1) && (candidates[0].ReturnType == Result)
             ? null
             : $"{call} requires a matching public static extension method.";
-    }
-
-    private bool Matches(
-        MethodInfo method
-    )
-    {
-        if ((method.Name != Operation) ||
-            (method.ReturnType != Result) ||
-            (method.GetGenericArguments().Length != Arity) ||
-            !method.IsDefined(typeof(ExtensionAttribute), false))
-        {
-            return false;
-        }
-
-        ParameterInfo[] parameters = method.GetParameters();
-        if ((parameters.Length < SuppliedParameterCount) ||
-            (parameters[0].ParameterType != Receiver) ||
-            (Argument is not null && (parameters[1].ParameterType != Argument)))
-        {
-            return false;
-        }
-
-        return parameters.Skip(SuppliedParameterCount).All(parameter => parameter.IsOptional);
     }
 }

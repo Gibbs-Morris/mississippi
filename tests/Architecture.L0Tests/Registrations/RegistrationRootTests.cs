@@ -32,6 +32,28 @@ public sealed class RegistrationRootTests
 
     private static readonly Assembly Fixtures = CompileFixtures();
 
+    private static EmitResult CompileClient(
+        string feature,
+        string call
+    )
+    {
+        string source = $$"""
+                          using Microsoft.Extensions.DependencyInjection;
+                          using Mississippi.RegistrationFixtures.{{feature}};
+
+                          public static class Startup
+                          {
+                              public static IServiceCollection Configure(IServiceCollection services) => {{call}};
+                          }
+                          """;
+        CSharpCompilation client = CSharpCompilation.Create(
+            "RegistrationClient",
+            [CSharpSyntaxTree.ParseText(source, cancellationToken: TestContext.Current.CancellationToken)],
+            [.. FixtureCompilation.References, FixtureCompilation.ToMetadataReference()],
+            new(OutputKind.DynamicallyLinkedLibrary));
+        return client.Emit(Stream.Null, cancellationToken: TestContext.Current.CancellationToken);
+    }
+
     private static Assembly CompileFixtures()
     {
         using MemoryStream stream = new();
@@ -52,10 +74,22 @@ public sealed class RegistrationRootTests
                                  {
                                      public static IServiceCollection AddFeature(this IServiceCollection services) => services;
                                      public static IServiceCollection AddFeature(this IServiceCollection services, int value = 0) => services;
+                                     public static IServiceCollection AddFeature(this IServiceCollection services, string value = "") => services;
                                      public static IServiceCollection UseMississippi(this IServiceCollection services, Action<string> configure, bool option = false) => services;
                                  }
 
                                  internal static class ChildRegistrations { }
+                                 """;
+        const string Ambiguous = """
+                                 using Microsoft.Extensions.DependencyInjection;
+
+                                 namespace Mississippi.RegistrationFixtures.Ambiguous;
+
+                                 public static class FeatureRegistrations
+                                 {
+                                     public static IServiceCollection AddFeature(this IServiceCollection services, int value = 0) => services;
+                                     public static IServiceCollection AddFeature(this IServiceCollection services, string value = "") => services;
+                                 }
                                  """;
         const string Source = """
                               using System;
@@ -98,6 +132,7 @@ public sealed class RegistrationRootTests
                               public static class WrongResultRegistrations
                               {
                                   public static object AddFeature(this IServiceCollection services) => services;
+                                  public static IServiceCollection AddFeature(this IServiceCollection services, int value = 0) => services;
                               }
 
                               public static class GenericRegistrations
@@ -123,6 +158,7 @@ public sealed class RegistrationRootTests
         return CSharpCompilation.Create(
             "Mississippi.RegistrationFixtures",
             [
+                CSharpSyntaxTree.ParseText(Ambiguous, cancellationToken: TestContext.Current.CancellationToken),
                 CSharpSyntaxTree.ParseText(Supported, cancellationToken: TestContext.Current.CancellationToken),
                 CSharpSyntaxTree.ParseText(Source, cancellationToken: TestContext.Current.CancellationToken),
             ],
@@ -147,26 +183,27 @@ public sealed class RegistrationRootTests
         Assert.Empty(RegistrationRoot.FindViolations([Fixtures], [ValidRoot]));
     }
 
-    /// <summary>Verifies that a separate client assembly can call the public extension.</summary>
+    /// <summary>Verifies that a separate client assembly can call the public extensions.</summary>
     [Fact]
     public void ClientCanCallPublicRoot()
     {
-        const string Client = """
-                              using Microsoft.Extensions.DependencyInjection;
-                              using Mississippi.RegistrationFixtures.Supported;
-
-                              public static class Startup
-                              {
-                                  public static IServiceCollection Configure(IServiceCollection services) => services.AddFeature().UseMississippi(_ => { });
-                              }
-                              """;
-        CSharpCompilation client = CSharpCompilation.Create(
-            "RegistrationClient",
-            [CSharpSyntaxTree.ParseText(Client, cancellationToken: TestContext.Current.CancellationToken)],
-            [.. FixtureCompilation.References, FixtureCompilation.ToMetadataReference()],
-            new(OutputKind.DynamicallyLinkedLibrary));
-        EmitResult result = client.Emit(Stream.Null, cancellationToken: TestContext.Current.CancellationToken);
+        EmitResult result = CompileClient("Supported", "services.AddFeature().UseMississippi(_ => { })");
         Assert.True(result.Success, string.Join(Environment.NewLine, result.Diagnostics));
+    }
+
+    /// <summary>Verifies that two optional overloads cannot support an unambiguous call.</summary>
+    [Fact]
+    public void RejectsAmbiguousOptionalOverloads()
+    {
+        EmitResult result = CompileClient("Ambiguous", "services.AddFeature()");
+        Assert.Contains(result.Diagnostics, diagnostic => diagnostic.Id == "CS0121");
+        RegistrationRoot expected = ValidRoot with
+        {
+            ClassName = "Ambiguous.FeatureRegistrations",
+        };
+        string failure = Assert.Single(RegistrationRoot.FindViolations([Fixtures], [ValidRoot, expected]));
+        Assert.Contains("Ambiguous.FeatureRegistrations.AddFeature", failure, StringComparison.Ordinal);
+        Assert.Contains("ambiguous", failure, StringComparison.Ordinal);
     }
 
     /// <summary>Verifies that neither an empty contract nor a missing assembly can pass.</summary>
