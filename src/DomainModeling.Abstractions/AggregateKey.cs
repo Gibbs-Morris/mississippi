@@ -46,7 +46,7 @@ public readonly record struct AggregateKey
     ///     Gets the entity identifier.
     /// </summary>
     [Id(0)]
-    public string EntityId { get; }
+    public string EntityId => field ?? string.Empty;
 
     /// <summary>
     ///     Creates an <see cref="AggregateKey" /> from its string representation.
@@ -93,6 +93,15 @@ public readonly record struct AggregateKey
         string entityId
     ) =>
         new(entityId);
+
+    /// <inheritdoc />
+    public bool Equals(
+        AggregateKey other
+    ) =>
+        EntityId == other.EntityId;
+
+    /// <inheritdoc />
+    public override int GetHashCode() => EntityId.GetHashCode(StringComparison.Ordinal);
 
     /// <summary>
     ///     Returns the string representation of this key.
