@@ -19,7 +19,7 @@ namespace MississippiTests.Architecture.L0Tests.Registrations;
 ///     Lists the supported registration boundaries and one usable call per root.
 /// </summary>
 /// <remarks>
-///     Internal children, generated application helpers and the empty Refraction methods tracked by #1222
+///     Internal children and generated application helpers
 ///     are outside this contract. The generic serialization provider helper uses a separate Register API.
 /// </remarks>
 internal static class SupportedRegistrationRoots
