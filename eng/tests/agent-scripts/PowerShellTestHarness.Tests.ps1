@@ -25,6 +25,7 @@ Describe 'PowerShell test orchestration' {
         Copy-Item (Join-Path $sourceRoot 'orchestrate-powershell-tests.ps1') $fixtureTests
         Copy-Item (Join-Path $sourceRoot '../src/agent-scripts/RepositoryAutomation.psm1') $fixtureModules
         Copy-Item (Join-Path $sourceRoot '../src/agent-scripts/ValidationEvidence.psm1') $fixtureModules
+        Copy-Item (Join-Path $sourceRoot '../src/agent-scripts/RepositoryPester.ps1') $fixtureModules
         $orchestrator = Join-Path $fixtureTests 'orchestrate-powershell-tests.ps1'
         $pesterRunners = @(
             'run-repository-automation-tests.ps1',
@@ -48,8 +49,8 @@ Describe 'PowerShell test orchestration' {
     }
 
     BeforeEach {
-        foreach ($runner in $pesterRunners) {
-            Set-Content (Join-Path $fixtureRunners $runner) 'param([switch]$PassThru); [pscustomobject]@{ Result = "Passed"; TotalCount = 1; FailedCount = 0 }'
+        foreach ($stub in $pesterRunners) {
+            Set-Content (Join-Path $fixtureRunners $stub) 'param([switch]$PassThru); [pscustomobject]@{ Result = "Passed"; TotalCount = 1; FailedCount = 0 }'
         }
     }
 
@@ -57,6 +58,77 @@ Describe 'PowerShell test orchestration' {
         $results = & $orchestrator -PassThru 6>$null
         $results.Count | Should -Be 9
         @($results | Where-Object Status -NE 'Passed').Count | Should -Be 0
+    }
+
+    It 'stops before launching suites with only Pester <Version> <Label>' -ForEach @(
+        @{ Version = '6.4.0'; Label = '' }
+        @{ Version = '6.3.0'; Label = 'beta1' }
+    ) {
+        $modules = Join-Path $TestDrive 'modules'
+        $pesterRoot = Join-Path $modules "Pester/$Version"
+        New-Item -ItemType Directory -Path $pesterRoot -Force | Out-Null
+        Set-Content -LiteralPath (Join-Path $pesterRoot 'Pester.psd1') -Value "@{ ModuleVersion = '$Version'; PrivateData = @{ PSData = @{ Prerelease = '$Label' } } }"
+        $output = & $powerShellPath -NoProfile -Command {
+            param($ModuleDirectory, $Runner)
+            $env:CI = 'true'
+            $env:PSModulePath = $ModuleDirectory + [IO.Path]::PathSeparator + (Join-Path $PSHOME 'Modules')
+            & $Runner 6>&1
+            exit $LASTEXITCODE
+        } -Args $modules, $orchestrator 2>&1 | Out-String
+
+        $LASTEXITCODE | Should -Be 1
+        $output | Should -Match 'Pester 6\.3\.0 is required'
+        $output | Should -Not -Match 'Executing:'
+    }
+
+    It 'selects the stable manifest with beta first for <Runner> (preloaded <Preload>)' -ForEach @(
+        @{ Runner = 'orchestrate-powershell-tests.ps1'; Preload = $false }
+        @{ Runner = 'orchestrate-powershell-tests.ps1'; Preload = $true }
+        @{ Runner = 'run-spring-validation-tests.ps1'; Preload = $true }
+        @{ Runner = 'run-pester-suite.ps1'; Preload = $true }
+    ) {
+        $root = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+        foreach ($label in 'beta1', '') {
+            $folder = if ($label) { 'a-beta' } else { 'b-release' }
+            $module = Join-Path $root "$folder/Pester/6.3.0"
+            New-Item -ItemType Directory -Path $module -Force | Out-Null
+            Set-Content (Join-Path $module 'Pester.psd1') "@{ RootModule = 'Pester.psm1'; ModuleVersion = '6.3.0'; PrivateData = @{ PSData = @{ Prerelease = '$label' } } }"
+            Set-Content (Join-Path $module 'Pester.psm1') @'
+function Invoke-Pester {
+    Set-Content -LiteralPath (Join-Path $PSScriptRoot 'selected') -Value 'called'
+    [pscustomobject]@{ Result = 'Passed'; TotalCount = 1; PassedCount = 1; FailedCount = 0 }
+}
+'@
+        }
+        Set-Content $targetRunner 'param([switch]$PassThru); Invoke-Pester'
+        $entry = if ($Runner -eq 'orchestrate-powershell-tests.ps1') { $orchestrator } else { Join-Path $PSScriptRoot $Runner }
+        & $powerShellPath -NoProfile -Command {
+            param($Root, $Entry, $Preload)
+            $ErrorActionPreference = 'Stop'
+            $env:PSModulePath = @("$Root/a-beta", "$Root/b-release", "$PSHOME/Modules") -join [IO.Path]::PathSeparator
+            if ($Preload) {
+                $beta = Import-Module Pester -PassThru
+                if ($beta.PrivateData.PSData.Prerelease -ne 'beta1') { throw 'The beta was not loaded' }
+            }
+            $arguments = if ($Entry.EndsWith('run-pester-suite.ps1')) { @{ TestPath = $Entry } } else { @{} }
+            & $Entry @arguments 6>$null
+            exit $LASTEXITCODE
+        } -Args $root, $entry, $Preload
+        $LASTEXITCODE | Should -Be 0
+        Test-Path -LiteralPath "$root/b-release/Pester/6.3.0/selected" | Should -BeTrue
+        Test-Path -LiteralPath "$root/a-beta/Pester/6.3.0/selected" | Should -BeFalse
+    }
+
+    It 'preserves outer mocks when the orchestrator invokes the Spring runner' {
+        Copy-Item (Join-Path $PSScriptRoot 'run-spring-validation-tests.ps1') $fixtureRunners -Force
+        Mock Invoke-Pester { [pscustomobject]@{ Result = 'Passed'; TotalCount = 1; PassedCount = 1; FailedCount = 0 } }
+        Mock Get-Date { [datetime]'2001-01-01' }
+
+        $results = @(& $orchestrator -PassThru 6>$null)
+
+        ($results | Where-Object Name -EQ 'run-spring-validation-tests.ps1').Status | Should -Be 'Passed'
+        (Get-Date).Year | Should -Be 2001
+        Should -Invoke Invoke-Pester -Times 1 -Exactly -ParameterFilter { $Path -like '*SpringValidation.Tests.ps1' -and $PassThru }
     }
 
     It 'fails a missing runner' {
@@ -89,6 +161,15 @@ Describe 'PowerShell test orchestration' {
 }
 
 Describe 'Standalone Pester runners' {
+    BeforeEach {
+        $root = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+        $fixture = Join-Path $root 'eng/tests/agent-scripts'
+        $scripts = Join-Path $root 'eng/src/agent-scripts'
+        New-Item -ItemType Directory -Path $fixture, $scripts -Force | Out-Null
+        Copy-Item (Join-Path $PSScriptRoot '../../src/agent-scripts/RepositoryPester.ps1') $scripts
+        Copy-Item (Join-Path $PSScriptRoot 'run-pester-suite.ps1') $fixture
+    }
+
     It 'returns <ExitCode> for <Case> through <Runner>' -ForEach @(
         foreach ($scenario in @(
             @{ Case = 'passing'; Body = "Describe 'Suite' { It 'passes' { 1 | Should -Be 1 } }"; ExitCode = 0 },
@@ -110,10 +191,7 @@ Describe 'Standalone Pester runners' {
             @{ Runner = $suite.Runner; TestFile = $suite.TestFile; Case = 'wrapper failure propagation'; Body = "Describe 'Suite' { It 'fails' { 1 | Should -Be 2 } }"; ExitCode = 1 }
         }
     ) {
-        $fixture = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
-        New-Item -ItemType Directory -Path $fixture | Out-Null
-        Copy-Item (Join-Path $PSScriptRoot $Runner) $fixture
-        Copy-Item (Join-Path $PSScriptRoot 'run-pester-suite.ps1') $fixture
+        if ($Runner -ne 'run-pester-suite.ps1') { Copy-Item (Join-Path $PSScriptRoot $Runner) $fixture }
         Set-Content (Join-Path $fixture $TestFile) $Body
         $runnerArguments = if ($Runner -eq 'run-pester-suite.ps1') { @('-TestPath', (Join-Path $fixture $TestFile)) } else { @() }
         & $powerShellPath -NoProfile -File (Join-Path $fixture $Runner) @runnerArguments | Out-Null
@@ -124,10 +202,7 @@ Describe 'Standalone Pester runners' {
         @{ ExpectedValue = 1; ExitCode = 0 },
         @{ ExpectedValue = 2; ExitCode = 1 }
     ) {
-        $fixture = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
-        New-Item -ItemType Directory -Path $fixture | Out-Null
         Copy-Item (Join-Path $PSScriptRoot 'run-repository-automation-tests.ps1') $fixture
-        Copy-Item (Join-Path $PSScriptRoot 'run-pester-suite.ps1') $fixture
 
         foreach ($file in (Get-ChildItem -LiteralPath $PSScriptRoot -Filter '*.Tests.ps1' -File)) {
             $expectation = if ($file.Name -eq 'PrFeedbackSkill.Tests.ps1') { $ExpectedValue } else { 1 }

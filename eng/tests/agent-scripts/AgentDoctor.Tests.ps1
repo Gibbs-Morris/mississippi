@@ -44,6 +44,50 @@ Describe 'Repository prerequisite doctor' {
         (InModuleScope AgentDoctor { Test-DoctorPowerShellVersion -Version ([version]'7.0') }) | Should -BeTrue
     }
 
+    It 'requires PowerShell 7.4 for Pester without raising the general minimum' {
+        InModuleScope AgentDoctor {
+            $checks = [System.Collections.Generic.List[object]]::new()
+            Add-DoctorPesterCheck -Checks $checks -PowerShellVersion '7.3'
+            $checks[0].State | Should -Be 'unsupported'
+            $checks[0].Required | Should -BeFalse
+            $checks[0].Remediation | Should -Match 'PowerShell 7\.4'
+        }
+    }
+
+    It 'distinguishes unavailable Pester metadata from a missing release' {
+        Mock Get-Module -ModuleName AgentDoctor -ParameterFilter { $ListAvailable -and $Name -eq 'Pester' } -MockWith { throw 'Cannot enumerate modules' }
+        $report = Get-AgentDoctorReport -RepositoryRoot $fixtureRoot -Profile Core -ProbeOverrides $readyProbes
+        $check = $report.Checks | Where-Object Name -EQ 'pester'
+        $check.State | Should -Be 'unknown'
+        $check.Details | Should -Match 'Cannot enumerate modules'
+        $report.Status | Should -Be 'READY'
+    }
+
+    It 'reports optional Pester as <State> for <Case>' -ForEach @(
+        @{ Case = 'no installation'; Versions = @(); State = 'missing' }
+        @{ Case = 'previous major'; Versions = @('5.7.1'); State = 'missing' }
+        @{ Case = 'previous minor'; Versions = @('6.2.0'); State = 'missing' }
+        @{ Case = 'newer only'; Versions = @('6.4.0'); State = 'missing' }
+        @{ Case = 'preview only'; Versions = @('6.3.0-beta1'); State = 'missing' }
+        @{ Case = 'exact release'; Versions = @('6.3.0'); State = 'ready' }
+        @{ Case = 'mixed installations'; Versions = @('6.4.0', '6.3.0-beta1', '6.3.0', '5.7.1'); State = 'ready' }
+    ) {
+        Mock Get-Module -ModuleName AgentDoctor -ParameterFilter { $ListAvailable -and $Name -eq 'Pester' } -MockWith {
+            foreach ($installed in $Versions) {
+                $number, $label = $installed -split '-', 2
+                [pscustomobject]@{ Version = [version]$number; Path = 'Pester.psd1'; PrivateData = @{ PSData = @{ Prerelease = $label } } }
+            }
+        }
+
+        $report = Get-AgentDoctorReport -RepositoryRoot $fixtureRoot -Profile Core -ProbeOverrides $readyProbes
+        $check = $report.Checks | Where-Object Name -EQ 'pester'
+        $check.State | Should -Be $State
+        $check.Required | Should -BeFalse
+        $report.Status | Should -Be 'READY'
+        $check.Details | Should -Match 'Pester 6\.3\.0\b'
+        if ($State -eq 'missing') { $check.Remediation | Should -Match 'Pester 6\.3\.0\b' }
+    }
+
     It 'reports docs readiness independently of Docker' {
         $report = Get-AgentDoctorReport -RepositoryRoot $fixtureRoot -Profile Docs -ProbeOverrides $readyProbes
 
@@ -135,6 +179,21 @@ Describe 'Repository prerequisite doctor' {
     It 'accepts a prerelease SDK selected exactly by global.json' {
         InModuleScope AgentDoctor {
             Test-DoctorSdkCompatibility -Expected '10.0.100-preview.1' -Actual '10.0.100-preview.1' -RollForward 'patch' | Should -BeTrue
+        }
+    }
+
+    It 'requires the exact SDK when roll-forward is disabled' {
+        $sdk = (Get-Content -LiteralPath (Join-Path $repoRoot 'global.json') -Raw | ConvertFrom-Json).sdk
+        $sdk.rollForward | Should -Be 'disable'
+        $sdk.version | Should -Match '^\d+\.\d+\.\d+$'
+        InModuleScope AgentDoctor -Parameters @{ Release = $sdk.version } {
+            param($Release)
+            $preview = "$Release-preview.1"
+            Test-DoctorSdkCompatibility $Release $Release disable | Should -BeTrue
+            Test-DoctorSdkCompatibility $Release $preview disable | Should -BeFalse
+            Test-DoctorSdkCompatibility $preview $Release disable | Should -BeFalse
+            Test-DoctorSdkCompatibility $preview $preview disable | Should -BeTrue
+            Test-DoctorSdkCompatibility $preview "$Release-preview.2" disable | Should -BeFalse
         }
     }
 

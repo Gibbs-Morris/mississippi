@@ -35,6 +35,9 @@ Describe 'Deterministic validation plan' {
         $outcome.ExitCode | Should -Be 0
         $outcome.Result.SelectedChecks.Id | Should -Contain 'powershell-tests'
         $outcome.Result.SelectedChecks.Id | Should -Contain 'core-final'
+        $prerequisites = ($outcome.Result.SelectedChecks | Where-Object Id -EQ 'powershell-tests').Prerequisites
+        $prerequisites | Should -Contain 'PowerShell 7.4+'
+        $prerequisites | Should -Contain 'Pester 6.3.0'
     }
 
     It 'selects Markdown lint for docs and keeps command arrays structured' {
@@ -112,6 +115,14 @@ Describe 'Deterministic validation plan' {
         $outcome = Invoke-Plan -Paths @('eng/src/agent-scripts/validation-command-catalog.json')
 
         $outcome.Result.SelectedChecks.Id | Should -Contain 'powershell-tests'
+    }
+
+    It 'recognizes the doctor module covered by the registered PowerShell suite' {
+        $outcome = Invoke-Plan -Paths @('eng/src/agent-scripts/AgentDoctor.psm1', 'eng/src/agent-scripts/RepositoryPester.ps1')
+
+        $outcome.ExitCode | Should -Be 0
+        $outcome.Result.SelectedChecks.Id | Should -Contain 'powershell-tests'
+        $outcome.Result.Unresolved | Should -Not -Match 'outside the maintained parser/test gate'
     }
 
     It 'covers directly orchestrated PowerShell runner paths' {

@@ -30,7 +30,8 @@ $testRunners = @(
 )
 
 try {
-    Import-Module Pester -RequiredVersion 6.3.0 -Force -ErrorAction Stop | Out-Null
+    . (Join-Path $PSScriptRoot '../src/agent-scripts/RepositoryPester.ps1')
+    Import-Module -Name (Resolve-RepositoryPesterManifest -RequiredVersion 6.3.0) -ErrorAction Stop
 }
 catch {
     Write-Host 'Pester 6.3.0 is required to run PowerShell tests.' -ForegroundColor Red

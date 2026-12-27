@@ -2,6 +2,7 @@
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'RepositoryPester.ps1')
 
 function Get-DoctorRepositoryRoot {
     param([Parameter(Mandatory)][string]$RepositoryRoot)
@@ -117,6 +118,32 @@ function Test-DoctorPowerShellVersion {
     return $Version -ge [version]'7.0'
 }
 
+function Add-DoctorPesterCheck {
+    param(
+        [Parameter(Mandatory)][AllowEmptyCollection()][System.Collections.Generic.List[object]]$Checks,
+        [Parameter(Mandatory)][version]$PowerShellVersion
+    )
+
+    $requiredVersion = [version]'6.3.0'
+    if ($PowerShellVersion -lt [version]'7.4') {
+        Add-DoctorCheck -Checks $Checks -Name 'pester' -State unsupported -Required $false -Details "Pester $requiredVersion requires PowerShell 7.4 or later." -Remediation 'Run the PowerShell tests with PowerShell 7.4 or later.'
+        return
+    }
+
+    $remediation = "Install Pester $requiredVersion with PowerShell 7.4 or later to run the PowerShell tests."
+    try {
+        $manifest = Resolve-RepositoryPesterManifest -RequiredVersion $requiredVersion -Optional
+        $state = if ($manifest) { 'ready' } else { 'missing' }
+        $details = if ($manifest) { "Pester $requiredVersion is available." } else { "Pester $requiredVersion is missing." }
+    }
+    catch {
+        $state = 'unknown'
+        $details = $_.Exception.Message
+    }
+
+    Add-DoctorCheck -Checks $Checks -Name 'pester' -State $state -Required $false -Details $details -Remediation $remediation
+}
+
 function Resolve-DoctorCommand {
     param([Parameter(Mandatory)][string]$FilePath)
 
@@ -163,7 +190,8 @@ function Test-DoctorSdkCompatibility { # NOSONAR - compatibility evaluation repo
         [string]$RollForward = 'patch'
     )
 
-    if ($Actual.Trim() -eq $Expected.Trim()) { return $true }
+    if ($Actual.Trim() -ceq $Expected.Trim()) { return $true }
+    if ($RollForward -eq 'disable') { return $false }
     $expectedCore = ($Expected.Trim() -split '-', 2)[0]
     $actualCore = ($Actual.Trim() -split '-', 2)[0]
     $expectedMatch = [regex]::Match($expectedCore, '^(?<Major>\d+)\.(?<Minor>\d+)\.(?<Build>\d+)(?:\.(?<Revision>\d+))?$')
@@ -184,7 +212,6 @@ function Test-DoctorSdkCompatibility { # NOSONAR - compatibility evaluation repo
     $actualPatch = if ($actualMatch.Groups['Revision'].Success) { [int]$actualMatch.Groups['Revision'].Value } elseif ($actualBuild -ge 100) { $actualBuild % 100 } else { 0 }
     $policy = if ([string]::IsNullOrWhiteSpace($RollForward)) { 'patch' } else { $RollForward.ToLowerInvariant() }
     switch ($policy) {
-        'disable' { return $actualMajor -eq $expectedMajor -and $actualMinor -eq $expectedMinor -and $actualBuild -eq $expectedBuild -and $actualPatch -eq $expectedPatch }
         'patch' { return $actualMajor -eq $expectedMajor -and $actualMinor -eq $expectedMinor -and $actualFeatureBand -eq $expectedFeatureBand -and $actualPatch -ge $expectedPatch }
         'latestpatch' { return $actualMajor -eq $expectedMajor -and $actualMinor -eq $expectedMinor -and $actualFeatureBand -eq $expectedFeatureBand -and $actualPatch -ge $expectedPatch }
         'feature' { return $actualMajor -eq $expectedMajor -and $actualMinor -eq $expectedMinor -and ($actualFeatureBand -gt $expectedFeatureBand -or ($actualFeatureBand -eq $expectedFeatureBand -and $actualPatch -ge $expectedPatch)) }
@@ -278,7 +305,8 @@ function Get-AgentDoctorReport { # NOSONAR - top-level doctor assembly coordinat
                 $actualSdk = $dotnet.Output.Trim()
                 $rollForward = if ($null -ne $globalJson.sdk.PSObject.Properties['rollForward']) { [string]$globalJson.sdk.rollForward } else { 'patch' }
                 $compatible = Test-DoctorSdkCompatibility -Expected $expectedSdk -Actual $actualSdk -RollForward $rollForward
-                Add-DoctorCheck -Checks $checks -Name 'dotnet-sdk' -State $(if ($compatible) { 'ready' } else { 'unsupported' }) -Required $true -Details "Selected SDK reports $actualSdk; global.json requests $expectedSdk." -Remediation $(if ($compatible) { '' } else { 'Install the requested SDK feature band or use an approved roll-forward.' })
+                $remediation = if ($compatible) { '' } elseif ($rollForward -eq 'disable') { "Install the exact SDK $expectedSdk selected by global.json." } else { 'Install the requested SDK feature band or use an approved roll-forward.' }
+                Add-DoctorCheck -Checks $checks -Name 'dotnet-sdk' -State $(if ($compatible) { 'ready' } else { 'unsupported' }) -Required $true -Details "Selected SDK reports $actualSdk; global.json requests $expectedSdk." -Remediation $remediation
             }
         }
 
@@ -408,12 +436,7 @@ function Get-AgentDoctorReport { # NOSONAR - top-level doctor assembly coordinat
 
         $git = Invoke-DoctorProbe -Name 'git-root' -FilePath 'git' -Arguments @('-C', $root, 'rev-parse', '--show-toplevel') -WorkingDirectory $root -ProbeOverrides $ProbeOverrides
         Add-DoctorCheck -Checks $checks -Name 'git-worktree' -State $(if ($git.Available -and $git.ExitCode -eq 0) { 'ready' } elseif (-not $git.Available) { 'missing' } else { 'unknown' }) -Required $true -Details (Get-DoctorProbeDetails -Probe $git) -Remediation $(if ($git.ExitCode -eq 0) { '' } else { 'Run the doctor from a readable Git checkout.' })
-        $pesterError = ''
-        try { $pester = @(Get-Module -ListAvailable -Name Pester -ErrorAction Stop | Where-Object { $_.Version -ge [version]'5.0.0' } | Sort-Object Version -Descending | Select-Object -First 1) }
-        catch { $pester = @(); $pesterError = $_.Exception.Message }
-        $pesterState = if ($pesterError) { 'unknown' } elseif ($pester.Count -gt 0) { 'ready' } else { 'missing' }
-        $pesterDetails = if ($pesterError) { $pesterError } elseif ($pester.Count -gt 0) { "Pester $($pester[0].Version) is available." } else { 'Pester 5 or later is not available.' }
-        Add-DoctorCheck -Checks $checks -Name 'pester' -State $pesterState -Required $false -Details $pesterDetails -Remediation 'Install Pester 5 or later only when running the PowerShell validation harness.'
+        Add-DoctorPesterCheck -Checks $checks -PowerShellVersion $powerShellVersion
         }
     }
 

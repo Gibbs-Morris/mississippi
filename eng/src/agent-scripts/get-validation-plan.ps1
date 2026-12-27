@@ -119,6 +119,8 @@ try {
     $selected = [System.Collections.Generic.List[object]]::new()
     $powerShellPaths = @($normalizedPaths | Where-Object { Test-PlanPathMatch -Path $_ -Pattern '\.(?:ps1|psm1|psd1)$' })
     $validatedPowerShellPaths = @(
+        'eng/src/agent-scripts/AgentDoctor.psm1',
+        'eng/src/agent-scripts/RepositoryPester.ps1',
         'eng/src/agent-scripts/RepositoryAutomation.psm1',
         'eng/src/agent-scripts/get-validation-plan.ps1',
         'eng/tests/agent-scripts/ValidationPlan.Tests.ps1',

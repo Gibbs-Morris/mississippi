@@ -10,7 +10,8 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-Import-Module Pester -RequiredVersion 6.3.0 -ErrorAction Stop
+. (Join-Path $PSScriptRoot '../../src/agent-scripts/RepositoryPester.ps1')
+Import-Module -Name (Resolve-RepositoryPesterManifest -RequiredVersion 6.3.0) -ErrorAction Stop
 foreach ($path in $TestPath) {
     if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
         throw "Test file not found: $path"
