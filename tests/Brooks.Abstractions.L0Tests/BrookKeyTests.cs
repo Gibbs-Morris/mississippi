@@ -1,4 +1,10 @@
 using System;
+using System.Reflection;
+
+using Microsoft.Extensions.DependencyInjection;
+
+using Orleans;
+using Orleans.Serialization;
 
 
 namespace Mississippi.Brooks.Abstractions.L0Tests;
@@ -85,6 +91,26 @@ public sealed class BrookKeyTests
         Assert.Throws<ArgumentException>(() => new BrookKey(longType, string.Empty));
     }
 
+    /// <summary>Verify the components and text of a zero-initialized key.</summary>
+    [Fact]
+    public void DefaultKeyHasEmptyComponents()
+    {
+        BrookKey key = default;
+        Assert.Equal(string.Empty, key.BrookName);
+        Assert.Equal(string.Empty, key.EntityId);
+        Assert.Equal("|", key.ToString());
+        Assert.Equal(key, BrookKey.FromString(key.ToString()));
+    }
+
+    /// <summary>Changing any component changes the key, even when only the case differs.</summary>
+    [Fact]
+    public void EqualityIncludesEveryComponent()
+    {
+        BrookKey key = new("brook", "entity");
+        Assert.NotEqual(key, new("BROOK", "entity"));
+        Assert.NotEqual(key, new("brook", "ENTITY"));
+    }
+
     /// <summary>
     ///     FromBrookKey should return the same string representation as ToString.
     /// </summary>
@@ -137,6 +163,29 @@ public sealed class BrookKeyTests
         BrookKey parsed = BrookKey.FromString("t|i");
         Assert.Equal("t", parsed.BrookName);
         Assert.Equal("i", parsed.EntityId);
+    }
+
+    /// <summary>Verify Orleans member IDs and round-trip default and constructed keys.</summary>
+    [Fact]
+    public void SerializationPreservesKeyIdentity()
+    {
+        Type type = typeof(BrookKey);
+        Assert.Equal(type.FullName, type.GetCustomAttribute<AliasAttribute>()?.Alias);
+        Assert.All(type.GetProperties(), property => Assert.False(property.CanWrite));
+        Assert.Equal(0U, type.GetProperty(nameof(BrookKey.BrookName))!.GetCustomAttribute<IdAttribute>()?.Id);
+        Assert.Equal(1U, type.GetProperty(nameof(BrookKey.EntityId))!.GetCustomAttribute<IdAttribute>()?.Id);
+        ServiceCollection services = new();
+        services.AddSerializer(builder => builder.AddAssembly(type.Assembly));
+        using ServiceProvider provider = services.BuildServiceProvider();
+        Serializer serializer = provider.GetRequiredService<Serializer>();
+        BrookKey[] keys = [default, new("brook", "entity")];
+        foreach (BrookKey original in keys)
+        {
+            BrookKey restored = serializer.Deserialize<BrookKey>(serializer.SerializeToArray(original));
+            Assert.Equal(original, restored);
+            Assert.Equal(original.GetHashCode(), restored.GetHashCode());
+            Assert.Equal(original.ToString(), restored.ToString());
+        }
     }
 
     /// <summary>

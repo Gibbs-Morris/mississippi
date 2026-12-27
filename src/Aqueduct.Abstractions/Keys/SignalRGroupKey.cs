@@ -51,13 +51,13 @@ public readonly record struct SignalRGroupKey
     ///     Gets the name of the SignalR group.
     /// </summary>
     [Id(1)]
-    public string GroupName { get; }
+    public string GroupName => field ?? string.Empty;
 
     /// <summary>
     ///     Gets the name of the SignalR hub.
     /// </summary>
     [Id(0)]
-    public string HubName { get; }
+    public string HubName => field ?? string.Empty;
 
     /// <summary>
     ///     Parses a string into a <see cref="SignalRGroupKey" />.
@@ -107,6 +107,15 @@ public readonly record struct SignalRGroupKey
             throw new ArgumentException($"Value cannot contain the separator character '{Separator}'.", paramName);
         }
     }
+
+    /// <inheritdoc />
+    public bool Equals(
+        SignalRGroupKey other
+    ) =>
+        (HubName == other.HubName) && (GroupName == other.GroupName);
+
+    /// <inheritdoc />
+    public override int GetHashCode() => HashCode.Combine(HubName, GroupName);
 
     /// <summary>
     ///     Returns the string representation of this key.

@@ -1,4 +1,10 @@
 using System;
+using System.Reflection;
+
+using Microsoft.Extensions.DependencyInjection;
+
+using Orleans;
+using Orleans.Serialization;
 
 
 namespace Mississippi.DomainModeling.Abstractions.L0Tests;
@@ -35,6 +41,16 @@ public class AggregateKeyTests
     public void ConstructorThrowsWhenEntityIdIsNull()
     {
         Assert.Throws<ArgumentNullException>(() => new AggregateKey(null!));
+    }
+
+    /// <summary>Verify the components and text of a zero-initialized key.</summary>
+    [Fact]
+    public void DefaultKeyHasEmptyEntityId()
+    {
+        AggregateKey key = default;
+        Assert.Equal(string.Empty, key.EntityId);
+        Assert.Equal(string.Empty, key.ToString());
+        Assert.Equal(key, AggregateKey.Parse(key.ToString()));
     }
 
     /// <summary>
@@ -120,6 +136,28 @@ public class AggregateKeyTests
     {
         AggregateKey key = AggregateKey.Parse("entity-1");
         Assert.Equal("entity-1", key.EntityId);
+    }
+
+    /// <summary>Verify Orleans member IDs and round-trip default and constructed keys.</summary>
+    [Fact]
+    public void SerializationPreservesKeyIdentity()
+    {
+        Type type = typeof(AggregateKey);
+        Assert.Equal(type.FullName, type.GetCustomAttribute<AliasAttribute>()?.Alias);
+        Assert.All(type.GetProperties(), property => Assert.False(property.CanWrite));
+        Assert.Equal(0U, type.GetProperty(nameof(AggregateKey.EntityId))!.GetCustomAttribute<IdAttribute>()?.Id);
+        ServiceCollection services = new();
+        services.AddSerializer(builder => builder.AddAssembly(type.Assembly));
+        using ServiceProvider provider = services.BuildServiceProvider();
+        Serializer serializer = provider.GetRequiredService<Serializer>();
+        AggregateKey[] keys = [default, new("entity")];
+        foreach (AggregateKey original in keys)
+        {
+            AggregateKey restored = serializer.Deserialize<AggregateKey>(serializer.SerializeToArray(original));
+            Assert.Equal(original, restored);
+            Assert.Equal(original.GetHashCode(), restored.GetHashCode());
+            Assert.Equal(original.ToString(), restored.ToString());
+        }
     }
 
     /// <summary>

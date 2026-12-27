@@ -1,4 +1,10 @@
 using System;
+using System.Reflection;
+
+using Microsoft.Extensions.DependencyInjection;
+
+using Orleans;
+using Orleans.Serialization;
 
 
 namespace Mississippi.Brooks.Abstractions.L0Tests;
@@ -160,6 +166,19 @@ public sealed class BrookAsyncReaderKeyTests
         Assert.Equal(instanceId, key.InstanceId);
     }
 
+    /// <summary>Empty text, missing instance IDs and extra separators are format errors.</summary>
+    /// <param name="text">The malformed reader key.</param>
+    [Theory]
+    [InlineData("")]
+    [InlineData("type|id|")]
+    [InlineData("type|id|12345678123412341234123456789abc|")]
+    public void ParseRejectsMalformedText(
+        string text
+    )
+    {
+        Assert.Throws<ArgumentException>("key", () => BrookAsyncReaderKey.Parse(text));
+    }
+
     /// <summary>
     ///     Parse should throw when instance ID is not a valid GUID.
     /// </summary>
@@ -187,6 +206,13 @@ public sealed class BrookAsyncReaderKeyTests
         Assert.Throws<ArgumentException>(() => BrookAsyncReaderKey.Parse("type|idWithNoInstanceId"));
     }
 
+    /// <summary>Null text identifies the missing argument.</summary>
+    [Fact]
+    public void ParseThrowsWhenValueIsNull()
+    {
+        Assert.Throws<ArgumentNullException>("key", () => BrookAsyncReaderKey.Parse(null!));
+    }
+
     /// <summary>
     ///     Roundtrip through string and back preserves key.
     /// </summary>
@@ -199,6 +225,33 @@ public sealed class BrookAsyncReaderKeyTests
         string stringForm = original;
         BrookAsyncReaderKey parsed = stringForm;
         Assert.Equal(original, parsed);
+    }
+
+    /// <summary>Verify Orleans member IDs and round-trip default and constructed keys.</summary>
+    [Fact]
+    public void SerializationPreservesKeyIdentity()
+    {
+        Type type = typeof(BrookAsyncReaderKey);
+        Assert.Equal(type.FullName, type.GetCustomAttribute<AliasAttribute>()?.Alias);
+        Assert.All(type.GetProperties(), property => Assert.False(property.CanWrite));
+        Assert.Equal(0U, type.GetProperty(nameof(BrookAsyncReaderKey.BrookKey))!.GetCustomAttribute<IdAttribute>()?.Id);
+        Assert.Equal(
+            1U,
+            type.GetProperty(nameof(BrookAsyncReaderKey.InstanceId))!.GetCustomAttribute<IdAttribute>()?.Id);
+        ServiceCollection services = new();
+        services.AddSerializer(builder => builder.AddAssembly(type.Assembly));
+        using ServiceProvider provider = services.BuildServiceProvider();
+        Serializer serializer = provider.GetRequiredService<Serializer>();
+        Guid instanceId = Guid.Parse("12345678-1234-1234-1234-123456789abc");
+        BrookAsyncReaderKey[] keys = [default, new(new("brook", "entity"), instanceId)];
+        foreach (BrookAsyncReaderKey original in keys)
+        {
+            BrookAsyncReaderKey restored =
+                serializer.Deserialize<BrookAsyncReaderKey>(serializer.SerializeToArray(original));
+            Assert.Equal(original, restored);
+            Assert.Equal(original.GetHashCode(), restored.GetHashCode());
+            Assert.Equal(original.ToString(), restored.ToString());
+        }
     }
 
     /// <summary>

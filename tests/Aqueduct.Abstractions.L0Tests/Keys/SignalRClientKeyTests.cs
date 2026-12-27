@@ -1,6 +1,12 @@
 using System;
+using System.Reflection;
+
+using Microsoft.Extensions.DependencyInjection;
 
 using Mississippi.Aqueduct.Abstractions.Keys;
+
+using Orleans;
+using Orleans.Serialization;
 
 
 namespace Mississippi.Aqueduct.Abstractions.L0Tests.Keys;
@@ -71,6 +77,17 @@ public sealed class SignalRClientKeyTests
         Assert.Throws<ArgumentException>(() => new SignalRClientKey(longHub, longConn));
     }
 
+    /// <summary>Verify the components and text of a zero-initialized key.</summary>
+    [Fact(DisplayName = "Default Key Has Empty Components")]
+    public void DefaultKeyHasEmptyComponents()
+    {
+        SignalRClientKey key = default;
+        Assert.Equal(string.Empty, key.HubName);
+        Assert.Equal(string.Empty, key.ConnectionId);
+        Assert.Equal(":", key.ToString());
+        Assert.Equal(key, SignalRClientKey.Parse(key.ToString()));
+    }
+
     /// <summary>
     ///     Verifies record equality works correctly.
     /// </summary>
@@ -113,6 +130,7 @@ public sealed class SignalRClientKeyTests
 
         // Assert
         Assert.NotEqual(key1, key2);
+        Assert.NotEqual(key1, new("testHub", "conn123"));
     }
 
     /// <summary>
@@ -161,6 +179,31 @@ public sealed class SignalRClientKeyTests
     public void ParseShouldThrowWhenValueIsNull()
     {
         Assert.Throws<ArgumentNullException>(() => SignalRClientKey.Parse(null!));
+    }
+
+    /// <summary>Verify Orleans member IDs and round-trip default and constructed keys.</summary>
+    [Fact]
+    public void SerializationPreservesKeyIdentity()
+    {
+        Type type = typeof(SignalRClientKey);
+        Assert.Equal(type.FullName, type.GetCustomAttribute<AliasAttribute>()?.Alias);
+        Assert.All(type.GetProperties(), property => Assert.False(property.CanWrite));
+        Assert.Equal(0U, type.GetProperty(nameof(SignalRClientKey.HubName))!.GetCustomAttribute<IdAttribute>()?.Id);
+        Assert.Equal(
+            1U,
+            type.GetProperty(nameof(SignalRClientKey.ConnectionId))!.GetCustomAttribute<IdAttribute>()?.Id);
+        ServiceCollection services = new();
+        services.AddSerializer(builder => builder.AddAssembly(type.Assembly));
+        using ServiceProvider provider = services.BuildServiceProvider();
+        Serializer serializer = provider.GetRequiredService<Serializer>();
+        SignalRClientKey[] keys = [default, new("hub", "connection")];
+        foreach (SignalRClientKey original in keys)
+        {
+            SignalRClientKey restored = serializer.Deserialize<SignalRClientKey>(serializer.SerializeToArray(original));
+            Assert.Equal(original, restored);
+            Assert.Equal(original.GetHashCode(), restored.GetHashCode());
+            Assert.Equal(original.ToString(), restored.ToString());
+        }
     }
 
     /// <summary>

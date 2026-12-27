@@ -51,13 +51,13 @@ public readonly record struct SignalRClientKey
     ///     Gets the SignalR connection identifier.
     /// </summary>
     [Id(1)]
-    public string ConnectionId { get; }
+    public string ConnectionId => field ?? string.Empty;
 
     /// <summary>
     ///     Gets the name of the SignalR hub.
     /// </summary>
     [Id(0)]
-    public string HubName { get; }
+    public string HubName => field ?? string.Empty;
 
     /// <summary>
     ///     Parses a string into a <see cref="SignalRClientKey" />.
@@ -107,6 +107,15 @@ public readonly record struct SignalRClientKey
             throw new ArgumentException($"Value cannot contain the separator character '{Separator}'.", paramName);
         }
     }
+
+    /// <inheritdoc />
+    public bool Equals(
+        SignalRClientKey other
+    ) =>
+        (HubName == other.HubName) && (ConnectionId == other.ConnectionId);
+
+    /// <inheritdoc />
+    public override int GetHashCode() => HashCode.Combine(HubName, ConnectionId);
 
     /// <summary>
     ///     Returns the string representation of this key.
