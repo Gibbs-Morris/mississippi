@@ -22,6 +22,12 @@ public sealed class RegistrationRootTests
         typeof(IServiceCollection),
         typeof(IServiceCollection));
 
+    private static readonly RegistrationRoot TerminalRoot = ValidRoot with
+    {
+        Operation = "UseMississippi",
+        Argument = typeof(Action<string>),
+    };
+
     private static readonly CSharpCompilation FixtureCompilation = CreateFixtureCompilation();
 
     private static readonly Assembly Fixtures = CompileFixtures();
@@ -37,6 +43,7 @@ public sealed class RegistrationRootTests
     private static CSharpCompilation CreateFixtureCompilation()
     {
         const string Supported = """
+                                 using System;
                                  using Microsoft.Extensions.DependencyInjection;
 
                                  namespace Mississippi.RegistrationFixtures.Supported;
@@ -45,6 +52,7 @@ public sealed class RegistrationRootTests
                                  {
                                      public static IServiceCollection AddFeature(this IServiceCollection services) => services;
                                      public static IServiceCollection AddFeature(this IServiceCollection services, int value = 0) => services;
+                                     public static IServiceCollection UseMississippi(this IServiceCollection services, Action<string> configure, bool option = false) => services;
                                  }
 
                                  internal static class ChildRegistrations { }
@@ -102,6 +110,11 @@ public sealed class RegistrationRootTests
                                   public static IServiceCollection AddFeature(this IServiceCollection services, int value) => services;
                               }
 
+                              public static class RequiredCallbackTailRegistrations
+                              {
+                                  public static IServiceCollection UseMississippi(this IServiceCollection services, Action<string> configure, bool option) => services;
+                              }
+
                               public static class WrongCallbackRegistrations
                               {
                                   public static IServiceCollection UseMississippi(this IServiceCollection services, Action<object> configure) => services;
@@ -121,6 +134,11 @@ public sealed class RegistrationRootTests
             new(OutputKind.DynamicallyLinkedLibrary));
     }
 
+    /// <summary>Verifies that callers can omit optional parameters after the callback.</summary>
+    [Fact]
+    public void AcceptsOptionalParameterAfterCallback() =>
+        Assert.Empty(RegistrationRoot.FindViolations([Fixtures], [TerminalRoot]));
+
     /// <summary>Verifies a public root can coexist with a nonpublic child.</summary>
     [Fact]
     public void AcceptsPublicRootAndInternalChild()
@@ -139,7 +157,7 @@ public sealed class RegistrationRootTests
 
                               public static class Startup
                               {
-                                  public static IServiceCollection Configure(IServiceCollection services) => services.AddFeature();
+                                  public static IServiceCollection Configure(IServiceCollection services) => services.AddFeature().UseMississippi(_ => { });
                               }
                               """;
         CSharpCompilation client = CSharpCompilation.Create(
@@ -163,6 +181,24 @@ public sealed class RegistrationRootTests
             "Mississippi.RegistrationFixtures.Supported.ValidRegistrations.AddFeature",
             Assert.Single(RegistrationRoot.FindViolations([], [ValidRoot])),
             StringComparison.Ordinal);
+    }
+
+    /// <summary>Verifies that the expected callback alone must be sufficient to attach the host.</summary>
+    /// <param name="className">The registration class with an incompatible signature.</param>
+    [Theory]
+    [InlineData("WrongCallbackRegistrations")]
+    [InlineData("RequiredCallbackTailRegistrations")]
+    public void RejectsIncompatibleTerminalCall(
+        string className
+    )
+    {
+        RegistrationRoot expected = TerminalRoot with
+        {
+            ClassName = className,
+        };
+        string failure = Assert.Single(RegistrationRoot.FindViolations([Fixtures], [ValidRoot, expected]));
+        Assert.Contains($"{className}.UseMississippi", failure, StringComparison.Ordinal);
+        Assert.Contains("System.String", failure, StringComparison.Ordinal);
     }
 
     /// <summary>Verifies that a valid neighbor cannot hide a missing or unusable root.</summary>
@@ -211,20 +247,5 @@ public sealed class RegistrationRootTests
         };
         string failure = Assert.Single(RegistrationRoot.FindViolations([Fixtures], [ValidRoot, expected]));
         Assert.Contains("RenamedRegistrations.AddFeature", failure, StringComparison.Ordinal);
-    }
-
-    /// <summary>Verifies that a terminal attachment requires the correct callback type.</summary>
-    [Fact]
-    public void RejectsWrongTerminalCallback()
-    {
-        RegistrationRoot expected = ValidRoot with
-        {
-            ClassName = "WrongCallbackRegistrations",
-            Operation = "UseMississippi",
-            Argument = typeof(Action<string>),
-        };
-        string failure = Assert.Single(RegistrationRoot.FindViolations([Fixtures], [ValidRoot, expected]));
-        Assert.Contains("WrongCallbackRegistrations.UseMississippi", failure, StringComparison.Ordinal);
-        Assert.Contains("System.String", failure, StringComparison.Ordinal);
     }
 }

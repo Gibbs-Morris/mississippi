@@ -27,6 +27,8 @@ internal sealed record RegistrationRoot(
     Type? Argument = null
 )
 {
+    private int SuppliedParameterCount => Argument is null ? 1 : 2;
+
     /// <summary>Checks every required entry point against the supplied assemblies.</summary>
     /// <param name="assemblies">The assemblies to inspect, including nonpublic types.</param>
     /// <param name="roots">The required registration calls.</param>
@@ -89,14 +91,13 @@ internal sealed record RegistrationRoot(
         }
 
         ParameterInfo[] parameters = method.GetParameters();
-        if ((parameters.Length == 0) || (parameters[0].ParameterType != Receiver))
+        if ((parameters.Length < SuppliedParameterCount) ||
+            (parameters[0].ParameterType != Receiver) ||
+            (Argument is not null && (parameters[1].ParameterType != Argument)))
         {
             return false;
         }
 
-        // An Add call can omit optional configuration. Terminal callbacks and saga metadata are explicit.
-        return Argument is null
-            ? parameters.Skip(1).All(parameter => parameter.IsOptional)
-            : (parameters.Length == 2) && (parameters[1].ParameterType == Argument);
+        return parameters.Skip(SuppliedParameterCount).All(parameter => parameter.IsOptional);
     }
 }
