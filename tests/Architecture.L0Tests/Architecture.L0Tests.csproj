@@ -3,11 +3,14 @@
         <Description>Architecture tests for project layering, naming, access control, dependency injection, logging, and Orleans serialization conventions.</Description>
     </PropertyGroup>
 
-    <!-- Derive the required files from source projects independently of copied test dependencies. -->
-    <ItemGroup>
-        <_FrameworkProject Include="..\..\src\**\*.csproj" Exclude="..\..\src\**\bin\**;..\..\src\**\obj\**" />
-        <AssemblyMetadata Include="@(_FrameworkProject->'Mississippi.%(Filename).dll')" Value="ArchitectureFrameworkAssembly" />
-    </ItemGroup>
+    <!-- Collect source projects during the build so IDE tools do not treat them as linked test files. -->
+    <Target Name="RecordArchitectureFrameworkAssemblies" BeforeTargets="GetAssemblyAttributes">
+        <ItemGroup>
+            <_FrameworkProject Include="..\..\src\**\*.csproj" Exclude="..\..\src\**\bin\**;..\..\src\**\obj\**" />
+            <AssemblyMetadata Include="@(_FrameworkProject->'Mississippi.%(Filename).dll')" Value="ArchitectureFrameworkAssembly" />
+            <_FrameworkProject Remove="@(_FrameworkProject)" />
+        </ItemGroup>
+    </Target>
 
     <!-- Reference all src projects to include them in architecture analysis -->
     <ItemGroup>
