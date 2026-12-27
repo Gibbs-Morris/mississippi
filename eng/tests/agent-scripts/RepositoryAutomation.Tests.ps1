@@ -644,10 +644,28 @@ Describe 'Repository automation quality gates' {
         }
     }
 
-    It 'allows only the existing empty SDK facades and still rejects an entirely empty run' {
+    It 'requires the client SDK to execute tests even alongside a passing module' {
+        $solution = Join-Path $TestDrive 'client.slnx'
+        Set-Content $solution '<Solution />'
+        Mock Get-TestProjects { @('Widget.L0Tests.csproj', 'Sdk.Client.L0Tests.csproj') } -ModuleName RepositoryAutomation
+        Mock Invoke-RepositoryProcess {
+            $directory = $Arguments[[array]::IndexOf($Arguments, '--results-directory') + 1]
+            $executed = if ($Arguments -contains 'Sdk.Client.L0Tests.csproj') { 0 } else { 1 }
+            Set-Content (Join-Path $directory 'result.trx') "<TestRun><ResultSummary><Counters executed='$executed' /></ResultSummary></TestRun>"
+        } -ModuleName RepositoryAutomation
+        { Invoke-SolutionTests -SolutionPath $solution -ResultsRoot (Join-Path $TestDrive 'client') } |
+            Should -Throw "*No tests executed for 'Sdk.Client.L0Tests.csproj'*"
+        Should -Invoke Invoke-RepositoryProcess -ModuleName RepositoryAutomation -Times 0 -Exactly -ParameterFilter {
+            $Arguments -contains '--ignore-exit-code'
+        }
+    }
+
+    It 'allows an empty <Role> SDK facade and still rejects an entirely empty run' -ForEach @(
+        @{ Role = 'Gateway' }, @{ Role = 'Runtime' }
+    ) {
         $solution = Join-Path $TestDrive 'facades.slnx'
         Set-Content $solution '<Solution />'
-        Mock Get-TestProjects { @('Sdk.Client.L0Tests.csproj') } -ModuleName RepositoryAutomation
+        Mock Get-TestProjects { @("Sdk.$Role.L0Tests.csproj") } -ModuleName RepositoryAutomation
         Mock Invoke-RepositoryProcess {
             $directory = $Arguments[[array]::IndexOf($Arguments, '--results-directory') + 1]
             Set-Content (Join-Path $directory 'empty.trx') '<TestRun><ResultSummary><Counters executed="0" /></ResultSummary></TestRun>'
