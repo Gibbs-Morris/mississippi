@@ -3,56 +3,58 @@ id: refraction-getting-started
 title: Refraction Getting Started
 sidebar_label: Getting Started
 sidebar_position: 1
-description: Start with Refraction by confirming that your question is about Blazor UX composition rather than state management.
+description: Render a Refraction pane in Blazor without registering services and learn when a page needs Reservoir.
 ---
 
 # Refraction Getting Started
 
-## Outcome
+Render an order status in a Blazor page without adding any startup code.
 
-Use this page to confirm whether Refraction is the right place to start and which package boundary matches your UI question.
+## What you will build
 
-## What You Will Achieve
+A [Pane](../reference/pane.md) displays a heading and a message supplied by its parent.
 
-By the end of this page, you should know whether your task is about state-down, events-up Blazor components, Reservoir-style client state, or another Mississippi layer.
+## Prerequisites
 
-## Before You Begin
+Use an existing .NET 11 Blazor app with a page you can open.
 
-- Read the [Refraction overview](../index.md).
-- If the task involves stores, reducers, or effects, also read [Reservoir](../../reservoir/index.md).
+## Install
 
-## First Verified Success
+Install `Mississippi.Refraction.Client` through NuGet. Match the version of any other Mississippi packages in your app. Leave `Program.cs` unchanged.
 
-1. Read the [Refraction overview](../index.md) and confirm the problem is about the UI interaction contract rather than the state-management model.
-2. Open [Refraction Reference](../reference/reference.md) and identify which Refraction package boundary matches the question you are trying to answer.
-3. If the core issue is really store behavior, switch to [Reservoir](../../reservoir/index.md) before going further.
+This guide covers the unreleased **Next** build. We verified the example with a prerelease package from a local feed.
 
-## Choose Your Starting Point
+You only need a repository checkout to build from source. For that option, reference `src/Refraction.Client/Refraction.Client.csproj` directly.
 
-- Start with `Mississippi.Refraction.Abstractions` when you need the contracts behind the UI layer.
-- Start with `Mississippi.Refraction.Client` when you need the Blazor component layer itself.
-- Start with `Mississippi.Refraction.Client.StateManagement` only when the question is about Refraction's composition helpers around client state.
+## Run the sample
 
-## Verify You Are In The Right Section
+Add the import and markup to your page's `.razor` file, then run the app and open that page.
 
-- Stay in Refraction when the concern is component interaction contracts and UI composition.
-- Move to [Reservoir](../../reservoir/index.md) when the concern is the store, reducers, effects, or selectors.
+```razor
+@using Mississippi.Refraction.Client.Components.Organisms
 
-## Verify The Result
+<Pane Title="Order status">Ready to ship.</Pane>
+```
 
-- You should be able to state whether the issue is UI contract first or state-management first.
+## Verify it works
 
-## Current Scope
+Look for the **Order status** heading with **Ready to ship.** beneath it.
 
-This page covers package selection and subsystem orientation. For a runnable Blazor UI example using Refraction, see the [Spring sample](../../samples/spring-sample/index.md).
+## What happened
+
+Blazor passes the heading as `Title` and the message as `ChildContent`. The pane needs no Refraction services or state store.
+
+A page derived from `SceneBase<TState>` in `Mississippi.Refraction.Client.StateManagement` needs an `IStore` and its feature state.
+When setting up [Reservoir](../../reservoir/getting-started/getting-started.md) directly, `services.AddReservoir()` from `Mississippi.Reservoir.Core` supplies a scoped store by default.
+Use `AddFeatureState<TState>(...)` on the returned builder to register the state and the reducers that handle its actions.
 
 ## Summary
 
-Refraction is the right entry point when the problem is the Blazor UX contract itself: state down, events up.
+Use `Mississippi.Refraction.Client` alone for this pane. Keep state registration in the app that owns the data.
 
 ## Next Steps
 
+- [Create a Reservoir feature](../../reservoir/how-to/create-feature.md) to connect actions to state changes.
 - [Explore Refraction in LightSpeed](./lightspeed.md) for the interactive component gallery.
-
-- Read [Refraction Concepts](../concepts/concepts.md).
-- Use [Refraction Reference](../reference/reference.md) for the currently verified package surface.
+- [Review Refraction packages and components](../reference/reference.md).
+- [Migrate an existing app's startup code](../migration/migration.md).
