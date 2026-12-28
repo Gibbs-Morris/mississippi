@@ -24,7 +24,7 @@
       "rollForward": false
     },
     "JetBrains.ReSharper.GlobalTools": {
-      "version": "2026.3.2",
+      "version": "2026.3.2.1",
       "commands": [
         "jb"
       ],
