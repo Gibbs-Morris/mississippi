@@ -11,6 +11,7 @@
         <ProjectReference Include="..\Undercurrent.Abstractions\Undercurrent.Abstractions.csproj" />
     </ItemGroup>
     <ItemGroup>
+        <PackageReference Include="Microsoft.CodeAnalysis.Common" VersionOverride="5.13.0" />
       <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" />
       <PackageReference Include="Microsoft.Orleans.Sdk" />
     </ItemGroup>
