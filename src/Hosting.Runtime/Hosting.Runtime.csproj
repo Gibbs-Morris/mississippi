@@ -3,6 +3,7 @@
     <Description>Configuration builder for adding application services to Orleans hosts and validating their configuration before registration.</Description>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.Common" VersionOverride="5.13.0" />
     <ProjectReference Include="..\Hosting.Runtime.Abstractions\Hosting.Runtime.Abstractions.csproj" />
   </ItemGroup>
 </Project>
